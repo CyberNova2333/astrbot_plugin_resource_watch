@@ -73,17 +73,21 @@ ALLOWED_MAIL_DOMAINS = ("anthropic.com", "openai.com", "moonshot.cn",
                         "noreply.cnb.cool",
                         "example.test", "example.com")
 
-# 整份豁免的文件：许可证原文、以及本脚本自己（它必须写得出这些模式）。
+# 豁免 URL/邮箱/裸主机检查的文件：许可证原文、图表以及本脚本自己；
+# 其中除本脚本自身外，仍执行 SECRETS 凭证扫描。
 EXEMPT_PATHS = ("LICENSE", "LICENSE-ADDITIONAL_TERMS-zh-CN.md",
                 "LICENSE-ADDITIONAL_TERMS-en.md", "IMPLEMENTATION-GUIDE.zh-en.md",
                 "ASSETS_LICENSES.md", "THIRD-PARTY-NOTICES.md",
                 "tools/check-no-endpoints.py")
 
+# 自身脚本包含凭证模式定义，仅此处豁免 SECRETS 检查。
+SECRETS_EXEMPT_PATHS = ("tools/check-no-endpoints.py",)
+
 
 def is_exempt(path: str) -> bool:
-    if path in EXEMPT_PATHS:
-        return True
     norm = path.replace("\\", "/")
+    if norm in EXEMPT_PATHS:
+        return True
     if (
         norm.startswith("docs-site/.vitepress/theme/vendor/")
         or norm.startswith("docs-site/.vitepress/theme/fonts/")
@@ -92,10 +96,9 @@ def is_exempt(path: str) -> bool:
         return True
     return False
 
-# 只扫这些后缀（文本且我们真会往里写地址的）。二进制与资源不扫。
-SCAN_SUFFIXES = (".py", ".md", ".json", ".jsonc", ".yaml", ".yml", ".toml",
-                 ".sh", ".cmd", ".txt", ".cfg", ".ini", ".html", ".css", ".js",
-                 ".example", ".env", ".svg")
+
+def is_secrets_exempt(path: str) -> bool:
+    return path.replace("\\", "/") in SECRETS_EXEMPT_PATHS
 
 # 绝不入库的**真实**本地配置（样例是 *.example.*，不在此列）。
 # 按**仓库根的完整路径**判，不按文件名：`.codex/config.toml` 是 Codex 的项目级
@@ -103,7 +106,20 @@ SCAN_SUFFIXES = (".py", ".md", ".json", ".jsonc", ".yaml", ".yml", ".toml",
 FORBIDDEN_TRACKED = ("config.toml", "config.json", "config.yaml", "config.yml",
                      ".env", "conf/config.toml", "conf/config.json")
 
-URL = re.compile(r"\bhttps?://(\[[^\s/\"'`)}>,;]+|[^\s/\"'`)\]}>,;]+)", re.I)
+_URL_EXCLUDED = r"\s/?#\"'`)\]}>,;\\"
+_URL_AUTH_ATOM = (
+    r"(?:\{[^}" + _URL_EXCLUDED + r"]+\}"
+    r"|<[^>" + _URL_EXCLUDED + r"]+>"
+    r"|[^" + _URL_EXCLUDED + r"{<])"
+)
+_URL_UNCLOSED = r"(?:\{[^}" + _URL_EXCLUDED + r"]*|<[^>" + _URL_EXCLUDED + r"]*)"
+URL = re.compile(
+    r"\bhttps?://((?:[^" + _URL_EXCLUDED + r"@]*@)+\[[^\s/?#\"'`)}>,;\\]+"
+    r"|\[[^\s/?#\"'`)}>,;\\]+"
+    r"|" + _URL_AUTH_ATOM + r"+" + _URL_UNCLOSED + r"?"
+    r"|" + _URL_UNCLOSED + r")",
+    re.I,
+)
 # 裸主机名：至少两段 + 已知 TLD。三处刻意收紧，都是被误伤换来的：
 #
 #   · 后缀表只放**真会被写进来**的那些——宁可漏一个陌生 TLD，也不要把
@@ -142,11 +158,30 @@ SECRETS = (
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "私钥"),
 )
 
-PLACEHOLDER_CHARS = "…<>{}\\"
+PLACEHOLDER_CHARS = "…<>{}"
+
+
+def _is_placeholder_token(token: str) -> bool:
+    """仅放行完整占位符 token 或在边界截断的 <slug / {base，拒绝多段域名结构。"""
+    if token in ("...", "…"):
+        return True
+    if token.startswith("<"):
+        inner = token[1:-1] if token.endswith(">") else token[1:]
+    elif token.startswith("{"):
+        inner = token[1:-1] if token.endswith("}") else token[1:]
+    else:
+        return False
+    if not inner:
+        return False
+    if inner in ("...", "…"):
+        return True
+    return not any(c in inner for c in "<>{}\\.:/@")
 
 
 def host_allowed(host):
-    host = host.strip().rsplit("@", 1)[-1]
+    host = host.strip()
+    if not host or "@" in host:
+        return False
     if host.startswith("["):
         # 损坏 URL 的回归夹具也会故意缺括号；已允许的示例域名不会因此变成真地址。
         example = host.strip("[]").lower().rstrip(".")
@@ -160,15 +195,20 @@ def host_allowed(host):
         literal = bracketed.group(1)
         return ":" in literal and _is_unroutable_literal(literal)
     if host.count(":") == 1:
-        host, _ = host.rsplit(":", 1)
-    if host == "%s":
-        return True                      # 只允许完整主机占位符，不豁免含 %s 的真实域名。
+        candidate, port = host.rsplit(":", 1)
+        if not candidate and port.isdigit():
+            return True                  # 仅端口的畸形 URL 回归夹具（如 https://:443/）不含真实主机
+        if "." in port:
+            return False
+        host = candidate
+    if host == "%s" or _is_placeholder_token(host):
+        return True                      # 只允许完整主机占位符，不豁免混入真实域名的串。
     try:
         host = host.encode("idna").decode("ascii").lower().rstrip(".")
     except UnicodeError:
         return False
-    if not host or any(c in host for c in PLACEHOLDER_CHARS):
-        return True                      # <主域> / {base} / … 这类占位符
+    if not host:
+        return False
     if any(host == h or host.endswith("." + h) for h in ALLOWED_HOSTS):
         return True
     return _is_unroutable_literal(host)
@@ -246,32 +286,57 @@ def python_text_lines(text):
     return ["".join(line) for line in masked]
 
 
-def scan_line(path, lineno, line, out, *, host_line=None):
-    if host_line is None:
-        host_line = "".join(python_text_lines(line)) if path.endswith(".py") else line
-    for m in URL.finditer(line):
-        if not host_allowed(m.group(1)):
-            out.append((path, lineno, "绝对地址 %s" % m.group(0)[:72],
-                        "改成从配置读；文档里写 https://api.example.test/ 这类占位符"))
-    for m in EMAIL.finditer(line):
-        dom = m.group(1).lower()
-        if not any(dom == d or dom.endswith("." + d) for d in ALLOWED_MAIL_DOMAINS):
-            out.append((path, lineno, "邮箱 %s" % m.group(0),
-                        "收件人走部署侧配置，不入库"))
-    version_ish = VERSION_LINE.search(line) is not None
-    for m in BARE_IPV4.finditer(line):
-        if version_ish:
-            break
-        if not host_allowed(m.group(1)):
-            out.append((path, lineno, "IP 地址 %s" % m.group(1),
-                        "地址一律运行时取，源码与文档里不出现"))
-    for m in BARE_HOST.finditer(host_line):
-        host = m.group(1)
-        if EMAIL.search(line) and ("@" + host) in line:
-            continue                     # 已按邮箱判过
-        if not host_allowed(host):
-            out.append((path, lineno, "主机名 %s" % host,
-                        "换成 example.test 占位符，真值由部署侧配置给"))
+def redact_secrets(text: str) -> str:
+    for pat, _ in SECRETS:
+        text = pat.sub("[REDACTED]", text)
+    return text
+
+
+def redact_url(url: str) -> str:
+    scheme, sep, authority = url.partition("://")
+    if sep and "@" in authority:
+        _, hostport = authority.rsplit("@", 1)
+        url = f"{scheme}{sep}[REDACTED]@{hostport}"
+    return redact_secrets(url)
+
+
+def redact_email(domain: str) -> str:
+    return f"[REDACTED]@{redact_secrets(domain)}"
+
+
+def scan_line(path, lineno, line, out, *, host_line=None, secrets_only=False):
+    if not secrets_only:
+        if host_line is None:
+            host_line = "".join(python_text_lines(line)) if path.endswith(".py") else line
+        for m in URL.finditer(line):
+            authority = m.group(1)
+            if "@" in authority:
+                out.append((path, lineno,
+                            "含凭据 URL %s" % redact_url(m.group(0))[:72],
+                            "URL 中禁止携带 userinfo/凭据；凭证只走部署侧配置/CI secret"))
+            elif not host_allowed(authority):
+                out.append((path, lineno,
+                            "绝对地址 %s" % redact_url(m.group(0))[:72],
+                            "改成从配置读；文档里写 https://api.example.test/ 这类占位符"))
+        for m in EMAIL.finditer(line):
+            dom = m.group(1).lower()
+            if not any(dom == d or dom.endswith("." + d) for d in ALLOWED_MAIL_DOMAINS):
+                out.append((path, lineno, "邮箱 %s" % redact_email(m.group(1)),
+                            "收件人走部署侧配置，不入库"))
+        version_ish = VERSION_LINE.search(line) is not None
+        for m in BARE_IPV4.finditer(line):
+            if version_ish:
+                break
+            if not host_allowed(m.group(1)):
+                out.append((path, lineno, "IP 地址 %s" % m.group(1),
+                            "地址一律运行时取，源码与文档里不出现"))
+        for m in BARE_HOST.finditer(host_line):
+            host = m.group(1)
+            if EMAIL.search(line) and ("@" + host) in line:
+                continue                     # 已按邮箱判过
+            if not host_allowed(host):
+                out.append((path, lineno, "主机名 %s" % redact_secrets(host),
+                            "换成 example.test 占位符，真值由部署侧配置给"))
     for pat, what in SECRETS:
         if pat.search(line):
             # 一行里命中多条凭证规则（ghp_ 同时匹配「PAT」与更宽的那条）只报一次：
@@ -281,15 +346,16 @@ def scan_line(path, lineno, line, out, *, host_line=None):
             break
 
 
-def scan_text(path, text, problems, label=None):
+def scan_text(path, text, problems, label=None, *, secrets_only=False):
     lines = text.splitlines()
-    host_lines = python_text_lines(text) if path.endswith(".py") else lines
+    host_lines = lines if (secrets_only or not path.endswith(".py")) else python_text_lines(text)
     for number, line in enumerate(lines, 1):
-        scan_line(label or path, number, line, problems, host_line=host_lines[number - 1])
+        scan_line(label or path, number, line, problems,
+                  host_line=host_lines[number - 1], secrets_only=secrets_only)
 
 
 def scan_path(path, problems, label=None):
-    if path in FORBIDDEN_TRACKED:
+    if path.replace("\\", "/") in FORBIDDEN_TRACKED:
         problems.append((label or path, 0, "真实配置文件被纳入版本控制",
                          "本地配置不入库；样例请命名为 *.example.*"))
     # 路径不是 Python 代码；带源码后缀也不能将其中的域名当 import 忽略。
@@ -319,12 +385,12 @@ def scan_commits(commits, problems):
             _, kind, oid = meta.split()
             label = sha[:12] + ":" + path
             scan_path(path, problems, label)
-            if kind != "blob" or is_exempt(path) or (path, oid) in seen:
+            if kind != "blob" or is_secrets_exempt(path) or (path, oid) in seen:
                 continue
             seen.add((path, oid))
             text = git_text("cat-file", "blob", oid)
             if "\0" not in text:
-                scan_text(path, text, problems, label)
+                scan_text(path, text, problems, label, secrets_only=is_exempt(path))
 
 
 def main(argv):
@@ -338,12 +404,16 @@ def main(argv):
         files = tracked_files()
         for path in files:
             scan_path(path, problems)
-            if is_exempt(path) or not path.endswith(SCAN_SUFFIXES):
+            if is_secrets_exempt(path):
                 continue
-            if not os.path.exists(path):
+            if not os.path.isfile(path):
                 continue  # 工作区删除的文件不在工作区自检范围，推送仍检查历史对象。
-            with open(path, encoding="utf-8", errors="replace") as source:
-                scan_text(path, source.read(), problems)
+            with open(path, "rb") as source:
+                raw = source.read()
+            if b"\0" in raw:
+                continue  # 跳过二进制文件，与 --commits-stdin 口径对齐。
+            scan_text(path, raw.decode("utf-8", "replace"), problems,
+                      secrets_only=is_exempt(path))
         count = "%d 个受版本控制的文件" % len(files)
 
     # 同一处可能被多条规则命中（URL 与裸主机名会重叠），去重后再报。

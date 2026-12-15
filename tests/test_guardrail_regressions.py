@@ -106,7 +106,7 @@ class EndpointSyntaxTests(unittest.TestCase):
         self.assertIn('noreply.' + 'cnb.cool', ENDPOINTS.ALLOWED_MAIL_DOMAINS)
 
     def test_standard_svg_namespace_keeps_address_checks(self):
-        svg = (ROOT / 'demo/favicon.svg').read_text()
+        svg = (ROOT / 'demo/favicon.svg').read_text(encoding='utf-8')
         stranger = 'download' + '.untrusted' + '.org'
         spoof = 'www.w3.org' + '.untrusted' + '.org'
         cases = [
@@ -119,7 +119,6 @@ class EndpointSyntaxTests(unittest.TestCase):
                 problems = []
                 ENDPOINTS.scan_text('demo/favicon.svg', source, problems)
                 self.assertEqual(bool(problems), rejected)
-        self.assertIn('.svg', ENDPOINTS.SCAN_SUFFIXES)
 
     def test_malformed_reserved_urls_remain_safe_parser_fixtures(self):
         for url in ('https://[broken.example.test/', 'https://[broken.invalid/'):
@@ -160,12 +159,14 @@ class EndpointSyntaxTests(unittest.TestCase):
     def test_only_exact_percent_host_placeholder_is_allowed(self):
         self.assertTrue(ENDPOINTS.host_allowed('%s'))
         self.assertTrue(ENDPOINTS.host_allowed('%s:8080'))
+        self.assertTrue(ENDPOINTS.host_allowed('127.0.0.1:'))
         problems = []
         ENDPOINTS.scan_text('fixture.py', '"http://%s/"', problems)
         self.assertEqual(problems, [])
         with patch.object(ENDPOINTS, 'ALLOWED_HOSTS', ('localhost',)):
             for host in ('%s.example.test', 'prefix%s', 'ｅｘａｍｐｌｅ.test',
                          '[example.test]', '[::1].example.test', '[::1',
+                         '127.0.0.1:bad.example.test', 'unknown.example.test:',
                          '4294967296', '0x100000000', '127.0.0.999', '127.09'):
                 with self.subTest(host=host):
                     self.assertFalse(ENDPOINTS.host_allowed(host))
@@ -203,6 +204,120 @@ class EndpointSyntaxTests(unittest.TestCase):
                 problems = []
                 ENDPOINTS.scan_text('fixture.md', text, problems)
                 self.assertEqual(problems, [])
+
+    def test_license_whitelist_domains_are_allowed(self):
+        for host in ('www.apache.org', 'openfontlicense.org', 'creativecommons.org'):
+            with self.subTest(host=host):
+                self.assertTrue(ENDPOINTS.host_allowed(host))
+                self.assertFalse(ENDPOINTS.host_allowed(host + '.untrusted' + '.org'))
+                problems = []
+                ENDPOINTS.scan_text('fixture.md', f'https://{host}/licenses/', problems)
+                self.assertEqual(problems, [])
+
+    def test_userinfo_urls_and_emails_are_blocked_and_redacted(self):
+        token = 'ghp_' + 'AbCdEf1234567890AbCdEf12'
+        sk_token = 'sk-' + 'AbCdEf1234567890AbCdEf12'
+        bad_host = 'secret-prod.' + 'internal' + '.com'
+        local_part = 'alice.' + 'secret'
+
+        for authority in (f'{token}@github.com', 'user:secretPwd@example.test', 'user@[::1]'):
+            with self.subTest(authority=authority):
+                self.assertFalse(ENDPOINTS.host_allowed(authority))
+
+        for line, expected_fragment, hidden_fragments in (
+            ('https://' + f'{token}@github.com/org/repo', '[REDACTED]@github.com', (token, 'ghp_')),
+            ('https://' + 'user:superSecretPwd' + '@example.test/api', '[REDACTED]@example.test', ('superSecretPwd', 'user:')),
+            ('https://' + 'user:secretPass' + '@[::1]:8080/', '[REDACTED]@[::1]:8080', ('secretPass', 'user:')),
+            (f'{local_part}@{bad_host}', f'[REDACTED]@{bad_host}', (local_part,)),
+            ('https://' + f'{sk_token}.{bad_host}/', '[REDACTED]', (sk_token, 'sk-')),
+            ('https://' + f'example.test?token={sk_token}', '疑似API key', (sk_token, 'sk-')),
+        ):
+            with self.subTest(line=line):
+                problems = []
+                ENDPOINTS.scan_text('fixture.md', line, problems)
+                self.assertTrue(problems)
+                rendered = '\n'.join(str(item) for item in problems)
+                self.assertIn(expected_fragment, rendered)
+                for hidden in hidden_fragments:
+                    self.assertNotIn(hidden, rendered)
+
+    def test_escaped_quotes_and_placeholder_bypasses_are_rejected(self):
+        bad_host = 'secret-prod.' + 'internal' + '.com'
+        rejected_hosts = (
+            bad_host + '\\',
+            bad_host + '\\n',
+            bad_host + '{id}',
+            bad_host + '{id',
+            bad_host + '<id>',
+            bad_host + '<id',
+            bad_host + '…',
+            bad_host + '...',
+            '{id}.' + bad_host,
+            '<id>.' + bad_host,
+            '<' + bad_host + '>',
+            '<' + bad_host,
+            '{' + bad_host + '}',
+            '{' + bad_host,
+            '<>',
+            '{}',
+            '<',
+            '{',
+            '',
+        )
+        for host in rejected_hosts:
+            with self.subTest(rejected_host=host):
+                self.assertFalse(ENDPOINTS.host_allowed(host))
+
+        rejected_texts = (
+            r'\"https://' + bad_host + r'\"',
+            'https://' + bad_host + r'\n',
+            'https://' + bad_host + '{id}/',
+            'https://' + bad_host + '<id>/',
+            'https://' + '{id}.' + bad_host + '/',
+            'https://' + '<id>.' + bad_host + '/',
+            'https://' + '<' + bad_host + '>/',
+            'https://' + '{' + bad_host + '}/',
+            'https://' + '{{id}.' + bad_host + '/',
+        )
+        for text in rejected_texts:
+            with self.subTest(rejected_text=text):
+                problems = []
+                ENDPOINTS.scan_text('fixture.md', text, problems)
+                self.assertTrue(problems, text)
+
+        for host in ('...', '…', '<你的发布地址>', '<你的发布地址', '<主域>', '{base}', '{base', '<host>:<port>'):
+            with self.subTest(allowed_host=host):
+                self.assertTrue(ENDPOINTS.host_allowed(host))
+
+        for text in (
+            'https://' + '…/',
+            'https://' + '.../',
+            'https://' + '<你的发布地址>/pkg.zip',
+            'https://' + '{base}/v1',
+            'https://' + '{env}.example.test/',
+        ):
+            with self.subTest(allowed_text=text):
+                problems = []
+                ENDPOINTS.scan_text('fixture.md', text, problems)
+                self.assertEqual(problems, [])
+
+    def test_windows_backslash_paths_are_handled_in_is_exempt(self):
+        for path in (
+            'tools\\check-no-endpoints.py',
+            'ASSETS_LICENSES.md',
+            'IMPLEMENTATION-GUIDE.zh-en.md',
+            'LICENSE-ADDITIONAL_TERMS-zh-CN.md',
+            'docs-site\\public\\diagrams\\monitor-architecture.html',
+            'docs-site\\.vitepress\\theme\\vendor\\animejs\\anime.esm.min.js',
+            'docs-site\\.vitepress\\theme\\fonts\\IBM-Plex-Sans-LICENSE.txt',
+        ):
+            with self.subTest(exempt_path=path):
+                self.assertTrue(ENDPOINTS.is_exempt(path))
+
+        self.assertFalse(ENDPOINTS.is_exempt('watch\\config.py'))
+        self.assertTrue(ENDPOINTS.is_secrets_exempt('tools\\check-no-endpoints.py'))
+        self.assertFalse(ENDPOINTS.is_secrets_exempt('ASSETS_LICENSES.md'))
+        self.assertFalse(ENDPOINTS.is_secrets_exempt('docs-site\\public\\diagrams\\monitor-architecture.html'))
 
 
 class GitObjectTests(unittest.TestCase):
@@ -283,6 +398,100 @@ class GitObjectTests(unittest.TestCase):
         result = subprocess.run([sys.executable, str(ROOT / 'tools/check-no-endpoints.py')], cwd=self.base,
                                 env=dict(os.environ, PYTHONIOENCODING='gbk', PYTHONUTF8='0'), capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def run_cli(self, *args, input=None):
+        return subprocess.run(
+            [sys.executable, str(ROOT / 'tools/check-no-endpoints.py'), *args],
+            cwd=self.base,
+            input=input,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            capture_output=True,
+        )
+
+    def write_tracked(self, relative, content):
+        target = self.base / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            target.write_bytes(content)
+        else:
+            target.write_text(content, encoding='utf-8')
+        self.git('add', relative)
+
+    def test_workspace_scans_all_non_exempt_text_files_including_ts_and_cname(self):
+        bad_host = 'secret-prod.' + 'internal' + '.com'
+        ts_path = 'docs-site/.vitepress/data/api-spec.ts'
+        cname_path = 'docs-site/public/CNAME'
+        font_path = 'docs-site/public/sample.woff2'
+
+        self.write_tracked(font_path, b'\x00binaryhttps://' + bad_host.encode('ascii') + b'/')
+        self.write_tracked(ts_path, 'export const api = "https://' + bad_host + '/";\n')
+        res_ts = self.run_cli()
+        self.assertEqual(res_ts.returncode, 1, res_ts.stdout + res_ts.stderr)
+        self.assertIn('api-spec.ts', res_ts.stdout)
+
+        self.write_tracked(ts_path, 'export const api = "https://api.example.test/";\n')
+        self.write_tracked(cname_path, bad_host + '\n')
+        res_cname = self.run_cli()
+        self.assertEqual(res_cname.returncode, 1, res_cname.stdout + res_cname.stderr)
+        self.assertIn('CNAME', res_cname.stdout)
+
+        self.write_tracked(cname_path, 'astrbot-resource-monitor.cbnv.me\n')
+        self.write_tracked('docs-site/.vitepress/theme/Layout.vue', '<template><div /></template>\n')
+        self.write_tracked('guardrails/policy/helper.cpp', '// https://api.example.test/\n')
+        self.write_tracked('tools/githooks/custom-hook', '#!/bin/sh\n# https://api.example.test/\n')
+        svg = (ROOT / 'demo/favicon.svg').read_text(encoding='utf-8')
+        self.write_tracked('demo/favicon.svg', svg)
+        res_clean = self.run_cli()
+        self.assertEqual(res_clean.returncode, 0, res_clean.stdout + res_clean.stderr)
+
+        stranger = 'download' + '.untrusted' + '.org'
+        self.write_tracked('demo/favicon.svg', svg.replace('</svg>', f'<image href="https://{stranger}/image.svg"/></svg>'))
+        res_svg = self.run_cli()
+        self.assertEqual(res_svg.returncode, 1, res_svg.stdout + res_svg.stderr)
+        self.assertIn('demo/favicon.svg', res_svg.stdout)
+
+    def test_exempt_files_still_detect_secrets_in_worktree_and_commits(self):
+        bad_host = 'third-party.' + 'vendor' + '.org'
+        token = 'ghp_' + 'AbCdEf1234567890AbCdEf12'
+        exempt_files = (
+            'ASSETS_LICENSES.md',
+            'IMPLEMENTATION-GUIDE.zh-en.md',
+            'LICENSE-ADDITIONAL_TERMS-en.md',
+            'docs-site/public/diagrams/arch.html',
+        )
+        for rel in exempt_files:
+            self.write_tracked(rel, 'ref: https://' + bad_host + '/license\n')
+        self.write_tracked('tools/check-no-endpoints.py', '# self pattern: ' + token + '\n')
+        self.git('commit', '-q', '-m', 'test: 离线夹具')
+        clean_sha = self.git('rev-parse', 'HEAD')
+
+        self.assertEqual(self.run_cli().returncode, 0)
+        self.assertEqual(self.run_cli('--commits-stdin', input=clean_sha + '\n').returncode, 0)
+
+        for rel in ('ASSETS_LICENSES.md', 'docs-site/public/diagrams/arch.html'):
+            self.write_tracked(rel, 'ref: https://' + bad_host + '/license\nleak: ' + token + '\n')
+        self.git('commit', '-q', '-m', 'test: 离线夹具')
+        dirty_sha = self.git('rev-parse', 'HEAD')
+
+        for result in (self.run_cli(), self.run_cli('--commits-stdin', input=dirty_sha + '\n')):
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn('ASSETS_LICENSES.md', result.stdout)
+            self.assertIn('docs-site/public/diagrams/arch.html', result.stdout)
+            self.assertIn('疑似GitHub personal access token', result.stdout)
+            self.assertNotIn(bad_host, result.stdout)
+            self.assertNotIn(token, result.stdout)
+            self.assertNotIn('ghp_', result.stdout)
+
+    def test_userinfo_url_redacted_in_cli_output(self):
+        token = 'ghp_' + 'AbCdEf1234567890AbCdEf12'
+        self.write_tracked('sample.md', 'url: https://' + token + '@github.com/org/repo\n')
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('[REDACTED]@github.com', result.stdout)
+        self.assertNotIn(token, result.stdout)
+        self.assertNotIn('ghp_', result.stdout)
 
 
 class PushScopeTests(unittest.TestCase):
