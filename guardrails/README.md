@@ -50,7 +50,8 @@ settings.json        # 本机 CLI 用的 Claude Code hooks 示例(env 已脱敏)
 - **R5** 禁止推送到任何 Agent 分支：`agent_branch_prefixes`(claude/ codex/ chatgpt/ gpt/ openai/ agent/ deepseek/ kimi/ copilot/ cursor/ devin/ gemini/ jules/ aider/ anthropic/，大小写不敏感，含删除)。不做 main/强推保护——那是托管平台的活(GitHub 的 ruleset)。
   注意：Anthropic 云端 云端的 GitHub 代理只允许推会话工作分支 `claude/…`，所以云端会话在 R5 下推不出任何东西(按设计)。
 - **R6** 必须 SSH 签名，且不能是 Agent 通用密钥。验签方式：从提交对象剥出 `gpgsig`，`ssh-keygen -Y check-novalidate -n git` 密码学验签并取指纹——**不需要 `gpg.ssh.allowedSignersFile`**(git 自带的 `%G?`/`%GK` 没有它时全为空，rev3 就死在这里)。
-  发现未签名/通用密钥/非 SSH 签名 → 拦下并输出 `policy.signing_instructions`：让 Agent 生成 ed25519 密钥、配置 git、把公钥完整内容发给你，你手动加到托管平台账号(GitHub / 托管平台)。
+  遇到未签名、通用密钥或非 SSH 签名时，R6 会给出 [策略内的签名指引](policy/policy.json)。新建密钥前，用 `ssh -Q key` 确认本机列出 `ssh-mldsa44-ed25519`（ML-DSA-44 与 Ed25519 的混合 SSH 签名），并确认 CI 能验签、托管平台能登记该类型为提交签名公钥。任一环节缺少支持时，停止新建并联系维护者。
+  确认支持后，按 `signing_instructions` 为本人生成独立密钥，选用未占用的文件名并交互设置口令。只向维护者提供 `.pub` 公钥。登记后再按指引配置当前仓库的 Git 签名。轮换时保留旧公钥供历史提交验签。
 - **R7** 禁提交凭据**值**(`gh[pousr]_`、`github_pat_`、私钥、AKIA、`sk-…`(含 sk-proj-/sk-ant-)、xox、AIza、glpat、npm_)。**不再匹配变量名**(`GH_TOKEN`/`GITHUB_TOKEN`)。deny 理由里的凭据只回显前 8 字符。
 
 ## rev4 相对 rev3 的改动(全部有沙箱测试)
@@ -116,7 +117,7 @@ python3 /root/.claude/guardrails/hooks/refresh-private.py && python3 /root/.clau
 - token 设计：护栏只读环境变量 `GH_TOKEN_1..N`；token-helper 的职责就是把它们写进环境。
 - R5：禁推一切 Agent 分支(claude/ codex/ chatgpt/ …)；不做 main/强推保护(ruleset 负责)。
 - R4：域名/内部标识全部出包 → 本机种子 `patterns`。
-- R6：不依赖 allowedSignersFile，直接验签；拦下即输出"生成 ed25519 + 发公钥给我"的指引。
+- R6 直接验签。拦截后按 `policy.signing_instructions` 检查本机、CI 和托管平台的签名能力，再办理公钥登记。
 - R2：只补漏的型号，不改形态；R7：去掉变量名匹配。
 - #8 resolve 接入(xxx-xxx)；#9 裸名子串不改；#10-1 pre-push 扫内容、#10-2 TTL 6h + Claude 层不联网；#10-3/4/5 维持原设计。
 
