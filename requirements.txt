@@ -3,5 +3,12 @@
 #
 # 判据层的测试**不需要任何第三方包**：探针只认 watch/http.py 里的协议，
 # 测试喂一个假实现。跑测试请用 python3 -m unittest discover -s tests。
-# 排除旧版 HTTP 响应解析与连接池缺陷；部署更新时也需升级已有环境。
-aiohttp>=3.14.5
+#
+# 下限只声明代码实际用到的 API 面（ClientTimeout / TCPConnector(resolver=) /
+# DummyCookieJar / DefaultResolver，均为 3.8 就有的稳定接口）。AstrBot 宿主
+# 自带并自行管理这份共享依赖：把下限抬到宿主在用版本之上，会在安装时触发
+# AstrBot 对宿主共享环境的 pip 升级——离线或私有索引环境直接安装失败，在线
+# 环境也可能改动宿主自身依赖、拖垮其他插件。旧版 aiohttp 的响应解析与连接池
+# 缺陷由插件自身护栏防住：逐跳重定向校验、单块缓冲硬上限、逐请求超时与内容
+# 哈希校验。独立部署判据层时仍建议自行选择较新的 aiohttp。
+aiohttp>=3.8

@@ -28,7 +28,7 @@ In resource-distribution pipelines, most user-facing breakages look healthy to g
 ## Installation & Quick Check
 
 1. Copy or symlink this repository into AstrBot's plugin directory (e.g., `data/plugins/astrbot_plugin_resource_watch/`), keeping `main.py` alongside `watch/` (the plugin loads via package-relative imports).
-2. Ensure Python `3.10+` and `aiohttp>=3.14.5` (`requirements.txt`; typically already bundled with AstrBot).
+2. Ensure Python `3.10+` and `aiohttp>=3.8` (`requirements.txt`; provided by the AstrBot host environment — the plugin runs on the host's version and never rewrites host dependencies at install time).
 3. Run offline tests and the endpoint-hygiene scanner before deployment:
 
 ```sh

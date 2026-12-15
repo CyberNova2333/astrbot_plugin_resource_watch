@@ -31,7 +31,7 @@ description: AstrBot Resource Monitor 定位边界、为什么不能只做 HTTP 
 
 ## 安装与环境准备
 
-- **运行环境**：Python `3.10+` 与可用的 AstrBot 宿主环境；运行依赖列于 `requirements.txt`（`aiohttp>=3.14.5`，通常已由 AstrBot 环境提供）。
+- **运行环境**：Python `3.10+` 与可用的 AstrBot 宿主环境；运行依赖列于 `requirements.txt`（`aiohttp>=3.8`，已由 AstrBot 环境提供，插件随宿主版本运行、安装时不改动宿主依赖）。
 - **加载方式**：将本仓库完整放入 AstrBot 的插件目录（如 `data/plugins/astrbot_plugin_resource_watch/`），确保 `main.py` 与 `watch/` 同级保留（插件以包内相对导入加载）；仓库内的 `.gitignore` 已将根目录 `/config.json` 与 `data/` 排除出版本控制。
 - **最小离线自检**：在加载进 AstrBot 之前，可在插件根目录运行本地测试与地址防泄漏守卫：
 

@@ -1,7 +1,7 @@
 <h1 align="center">AstrBot Resource Monitor</h1>
 
 <p align="center">
-  <code>Python 3.10+</code> · <code>aiohttp&gt;=3.14.5</code> · <code>AstrBot Plugin (astrbot_plugin_resource_watch)</code> · <a href="LICENSE"><code>LGPL-3.0-only</code></a>
+  <code>Python 3.10+</code> · <code>aiohttp&gt;=3.8（宿主环境自带）</code> · <code>AstrBot Plugin (astrbot_plugin_resource_watch)</code> · <a href="LICENSE"><code>LGPL-3.0-only</code></a>
 </p>
 
 <p align="center">

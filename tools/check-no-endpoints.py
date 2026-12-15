@@ -70,7 +70,7 @@ ALLOWED_HOSTS = (
 # 允许出现的邮箱域（署名/DCO trailer 用，AGENTS.md §1 三）
 ALLOWED_MAIL_DOMAINS = ("anthropic.com", "openai.com", "moonshot.cn",
                         "deepseek.com", "google.com", "users.noreply.github.com",
-                        "noreply.cnb.cool",
+                        "noreply.cnb.cool", "z.ai",
                         "example.test", "example.com")
 
 # 豁免 URL/邮箱/裸主机检查的文件：许可证原文、图表以及本脚本自己；

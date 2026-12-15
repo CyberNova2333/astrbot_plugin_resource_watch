@@ -6,7 +6,7 @@
 **上游仓库地址：** `https://github.com/CyberNova2333/astrbot-resource-monitor`  
 **所对应的仓库版本及发行物：** `main` 分支（基于当前仓库及 `LGPL-3.0-only` 许可迁移更新）
 
-**记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪的 Python 插件源码（含独立无框架依赖的 `watch/` 判据层）、`tools/` 守卫脚本、`tests/` 与 `demo/` 原创实现（CyberNova 唯一著作权并统一按 `LGPL-3.0-only` 授权，所引用的 GPLv3 原文随附于 `licenses/GPL-3.0.txt`）、`requirements.txt`（仅运行期依赖 `aiohttp>=3.14.5`，Apache-2.0）、`docs-site/` 原创文档（`CC BY-SA 4.0` 独立授权）与自托管字体及脚本。未核实范围：用户运行环境自备的 `AstrBot`（`AGPL-3.0`）宿主框架与 Python 第三方运行库（不在本仓库中分发）；当本插件加载进 `AstrBot` 宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务。
+**记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪的 Python 插件源码（含独立无框架依赖的 `watch/` 判据层）、`tools/` 守卫脚本、`tests/` 与 `demo/` 原创实现（CyberNova 唯一著作权并统一按 `LGPL-3.0-only` 授权，所引用的 GPLv3 原文随附于 `licenses/GPL-3.0.txt`）、`requirements.txt`（仅运行期依赖 `aiohttp>=3.8`，Apache-2.0）、`docs-site/` 原创文档（`CC BY-SA 4.0` 独立授权）与自托管字体及脚本。未核实范围：用户运行环境自备的 `AstrBot`（`AGPL-3.0`）宿主框架与 Python 第三方运行库（不在本仓库中分发）；当本插件加载进 `AstrBot` 宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务。
 
 **清单最后更新日期：** `2026-12-15`
 
@@ -57,7 +57,7 @@
 | 组件编号及名称 | 类型与实际引入方式 | 仓库位置、发行物位置或调用关系 | 上游来源及所采用版本、提交或归档标识 | 原始作者、版权持有人及相关贡献署名出处 | 实际核实范围与备注 |
 | --- | --- | --- | --- | --- | --- |
 | `C-01`；Anime.js 4.5.0 | 第三方内嵌脚本（静态复制） | `docs-site/.vitepress/theme/vendor/animejs/` | https://github.com/juliangarnier/anime（v4.5.0） | Julian Garnier（`Copyright (c) 2025 Julian Garnier`） | 已核实仓内随附 MIT 许可原文与静态脚本文件；未修改上游逻辑 |
-| `C-02`；aiohttp（运行期声明依赖） | 外部运行期依赖（未内嵌源码或二进制） | `requirements.txt`（`aiohttp>=3.14.5`）；宿主 AstrBot 环境提供 | https://github.com/aio-libs/aiohttp | aio-libs Contributors | 已核实 `aiohttp` 为 Apache-2.0 许可，与 `LGPL-3.0-only` 兼容；本仓库不随代码分发该包 |
+| `C-02`；aiohttp（运行期声明依赖） | 外部运行期依赖（未内嵌源码或二进制） | `requirements.txt`（`aiohttp>=3.8`）；宿主 AstrBot 环境提供 | https://github.com/aio-libs/aiohttp | aio-libs Contributors | 已核实 `aiohttp` 为 Apache-2.0 许可，与 `LGPL-3.0-only` 兼容；本仓库不随代码分发该包 |
 
 ### 3.2 原始许可、本地修改与组合边界
 

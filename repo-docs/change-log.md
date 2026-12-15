@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-15：修复真实 AstrBot 安装时的依赖冲突
+
+- 触发：维护者在真实 AstrBot 上安装本插件时安装失败。用官方 Docker 镜像复现：AstrBot（v4.30.4）在安装时做依赖预检查，宿主环境 aiohttp 低于 `requirements.txt` 旧下限 `>=3.14.5` 时（真实部署常见 3.12.x），版本不匹配被判定为缺失依赖并触发 pip 安装，随后与 AstrBot 核心依赖保护（`aiohttp==3.12.15`）冲突，报 `DependencyConflictError: aiohttp>=3.14.5 vs (constraint) aiohttp==3.12.15`，安装被拒绝；官方容器内 pip 亦实测无法访问 files.pythonhosted.org。
+- 变更：`requirements.txt` 下限降为 `aiohttp>=3.8`（代码实际使用的 API 面：`ClientTimeout` / `TCPConnector(resolver=)` / `DummyCookieJar` / `DefaultResolver`，均为 3.8 稳定接口）。插件加载进 AstrBot 宿主同进程，本来就只能在宿主自带并自行管理的 aiohttp 上运行；插件安装时不应强推升级宿主共享依赖。旧版 aiohttp 的响应解析与连接池缺陷由插件自身护栏防住：逐跳重定向校验、单块缓冲硬上限、逐请求超时与内容哈希校验；独立跑判据层时仍建议自选较新 aiohttp。
+- 验证：v4.30.4 容器把已安装 aiohttp 元数据改为 3.12.15 模拟真实宿主——旧下限包上传安装复现 `DependencyConflictError` 失败；修复包安装返回成功，日志显示依赖满足跳过 pip，插件加载并按配置启动巡检。v3.5.19 与 v4.3.1 镜像安装亦通过；本机地址守卫、分支卫生、`compileall` 与 274 项单元测试（5 项因系统 Python 缺 aiohttp 跳过）全部通过。README 双语徽章、docs-site 中英首页与 ASSETS_LICENSES 依赖条目同步改为 `>=3.8`。
+- 范围：未修改 `watch/` 判据层与 `main.py` 逻辑；安装后未配置入口地址时的 `配置不可用` 错误级日志为既定设计（防“绿着骗人”），不属于安装故障。
+
+Synced through c0122d981d01bb9c02589f8f07a317ce5042fda1（本次修复在随后的 fix 提交落地）
+
 ## 2026-12-15：迁移第一方源码许可证至 LGPL-3.0-only
 
 - 变更：将根目录 `LICENSE` 替换为标准 GNU Lesser General Public License v3.0（`LGPL-3.0-only`）完整原文，并在 `licenses/GPL-3.0.txt` 保存所引用的完整 GNU GPLv3 原文；移除原 AGPLv3 附加条款与实施指南（`LICENSE-ADDITIONAL_TERMS-zh-CN.md`、`LICENSE-ADDITIONAL_TERMS-en.md`、`IMPLEMENTATION-GUIDE.zh-en.md`）。
