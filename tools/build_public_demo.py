@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LGPL-3.0-only
 """Build and verify the complete, self-contained offline replay Pages site."""
 from __future__ import annotations
 
@@ -21,9 +21,7 @@ DOCS = "https://docs.cbnv.me/astrbot-resource-monitor/"
 REPOSITORY = "https://github.com/CyberNova2333/astrbot-resource-monitor"
 CNAME = "astrbot-resource-monitor.cbnv.me\n"
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
-LICENSES = ("LICENSE", "LICENSE-ADDITIONAL_TERMS-zh-CN.md",
-            "LICENSE-ADDITIONAL_TERMS-en.md", "IMPLEMENTATION-GUIDE.zh-en.md",
-            "ASSETS_LICENSES.md")
+LICENSES = (("LICENSE", "LICENSE"), ("GPL-3.0.txt", "licenses/GPL-3.0.txt"), ("ASSETS_LICENSES.md", "ASSETS_LICENSES.md"))
 SOURCE_INPUTS = ("demo/generate.py", "demo/app.js", "demo/style.css", "demo/redirect.js",
                  "demo/favicon.svg", "tools/build_public_demo.py",
                  "watch/probes.py", "watch/state.py", "watch/render.py", "watch/models.py",
@@ -150,12 +148,12 @@ def build(output, source, review=False):
         write("assets/"+name, (ROOT/"demo"/name).read_bytes())
     write("CNAME", CNAME)
     write(".nojekyll", "")
-    for name in LICENSES:
-        write("licenses/"+name, (ROOT/name).read_bytes())
-    license_links = "".join(f'<li><a href="{name}">{name}</a></li>' for name in LICENSES)
+    for name, src in LICENSES:
+        write("licenses/"+name, (ROOT/src).read_bytes())
+    license_links = "".join(f'<li><a href="{name}">{name}</a></li>' for name, _ in LICENSES)
     write("licenses/index.html", header("Licenses and credits", SITE+"licenses/") +
           '<body><main class="shell"><h1>许可与署名 / Licenses and credits</h1><p>CyberNova · AstrBot Resource Monitor</p>'
-          '<p>Original replay code, fixed samples and interface: AGPL-3.0-only with the project Additional Terms. No third-party runtime JavaScript, fonts, Python packages or binary assets are bundled in this replay site. Python runs only during the build.</p>'
+          '<p>Original replay code, fixed samples and interface: LGPL-3.0-only (incorporating <a href="GPL-3.0.txt">GPL-3.0.txt</a>). No third-party runtime JavaScript, fonts, Python packages or binary assets are bundled in this replay site. Python runs only during the build.</p>'
           f'<p><a href="{info["sourceUrl"]}">Exact corresponding source / 对应源码</a></p><ul>{license_links}</ul><p><a href="/">Back to replay / 返回回放</a></p></main></body></html>')
     # License page has no replay controls; do not load the replay controller.
     p = output/"licenses/index.html"
@@ -195,7 +193,7 @@ def verify(output, source, allow_review=False):
     actual = {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} - {"asset-manifest.json"}
     allowed = {"index.html", "replay/en/index.html", "replay-data.json", "demo-info.json", "CNAME", ".nojekyll", "licenses/index.html", "docs-redirects.json", "404.html"}
     allowed.update("assets/" + name for name in ("app.js", "style.css", "redirect.js", "favicon.svg"))
-    allowed.update("licenses/" + name for name in LICENSES)
+    allowed.update("licenses/" + name for name, _ in LICENSES)
     allowed.update(documentation_routes())
     if actual != expected or actual != allowed:
         raise ValueError("Manifest must cover exactly the approved complete site")
@@ -214,8 +212,8 @@ def verify(output, source, allow_review=False):
         raise ValueError("Replay does not match real deterministic Python results")
     if info.get("sourceFiles") != {name:sha((ROOT/name).read_bytes()) for name in SOURCE_INPUTS}:
         raise ValueError("Source input digest mismatch")
-    for name in LICENSES:
-        if (output/"licenses"/name).read_bytes() != (ROOT/name).read_bytes():
+    for name, src in LICENSES:
+        if (output/"licenses"/name).read_bytes() != (ROOT/src).read_bytes():
             raise ValueError("License bytes changed")
     routes = documentation_routes()
     if json.loads((output/"docs-redirects.json").read_bytes()) != {"schema":1,"routes":routes}:

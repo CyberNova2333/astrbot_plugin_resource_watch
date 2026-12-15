@@ -1,5 +1,13 @@
 # 指南变更记录
 
+## 2026-12-15：迁移第一方源码许可证至 LGPL-3.0-only
+
+- 变更：将根目录 `LICENSE` 替换为标准 GNU Lesser General Public License v3.0（`LGPL-3.0-only`）完整原文，并在 `licenses/GPL-3.0.txt` 保存所引用的完整 GNU GPLv3 原文；移除原 AGPLv3 附加条款与实施指南（`LICENSE-ADDITIONAL_TERMS-zh-CN.md`、`LICENSE-ADDITIONAL_TERMS-en.md`、`IMPLEMENTATION-GUIDE.zh-en.md`）。
+- 边界与说明：更新 `meta.json`、`README.md`、`README.en.md`、`CONTRIBUTING.md`、`AGENTS.md`、`ASSETS_LICENSES.md`、`.github/pull_request_template.md`、`.github/scripts/sync_assets_licenses.py`、`tools/build_public_demo.py`、`repo-docs/modules/public-replay.md`、`tools/check-no-endpoints.py`、`tests/test_guardrail_regressions.py` 及仓内全部源码/工具/测试/前端脚本 SPDX 头，明确本插件源码独立采用 `LGPL-3.0-only`，加载进 `AstrBot`（`AGPL-3.0`）宿主同进程提供服务时运行组合体仍须遵守 `AstrBot` 的 `AGPL-3.0` 义务，并保留 `docs-site/` 原创文档（`CC BY-SA 4.0`）及字体/前端库（`SIL OFL 1.1` / `MIT`）各自原有许可。
+- 说明：保留 `ASSETS_LICENSES.md` 中 `## 一、`、`### 1.1`、`### 1.2`、`## 二、` 与 `### 文档独立许可记录 / Documentation licensing record` 结构供自动化同步与文档快照校验；业务 `watch/` 与 `main.py` 运行逻辑未修改。
+
+Synced through e59600212268c0c7ce3a1ee517e77ec564a50835
+
 ## 2026-12-04 01:39 CST：新增真实 Python 固定情景回放与旧文档兼容
 
 - 新增[公开离线回放](modules/public-replay.md)：构建期实际调用现有 probes / AlertState / render，原创 40 字节样例生成 4 场景、21 步；浏览器仅在本页回放，明确不实时监控、不发送通知。业务 `watch/`、`main.py`、运行依赖与原 docs snapshot 工作流没有修改。

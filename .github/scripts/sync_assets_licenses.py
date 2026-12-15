@@ -64,7 +64,7 @@ AI_CANONICAL_RULES: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bcursor\b", re.I), "Cursor"),
 ]
 ROLE_ORDER = ("Committer", "Author", "Co-authored-by")
-CONSENT_NO = "[附加条款：未发表意见]"
+LICENSE_STATUS_PENDING = "[许可状态：待维护者核实]"
 
 
 def log(msg: str) -> None:
@@ -743,12 +743,12 @@ def sync_manifest(
         roles = ", ".join(r for r in ROLE_ORDER if r in ent["roles"])
         new_11.append(
             f"| `{pid}` | {dname}（Git 贡献者；Git 角色：{roles}） | {acct} | "
-            f"见本仓库 Git 提交历史（待维护者核实具体材料与权属范围） | 本仓库 Git 提交历史（自动检测新增） | `{CONSENT_NO}`（见 `{aid}`） |"
+            f"见本仓库 Git 提交历史（待维护者核实具体材料与权属范围） | 本仓库 Git 提交历史（自动检测新增） | `{LICENSE_STATUS_PENDING}`（见 `{aid}`） |"
         )
         new_12.append(
             f"| `{aid}`；`{pid}` | {dname}（尚未核实实际声明主体与代表权限） | "
-            f"见本仓库 Git 历史中对应提交（待核实） | 未覆盖（尚无可核实明确同意；自动化工作流不代授同意） | "
-            f"未覆盖（尚无可核实明确授权；不得由提交记录推定） | 尚无可核实明确意见；依 v1.6.7-r4 第 1.7—1.9 款保留原基础许可边界 |"
+            f"见本仓库 Git 历史中对应提交（待核实） | 待核实软件代码许可范围（默认遵循仓库基础许可 `LGPL-3.0-only`） | "
+            f"未覆盖（尚无可核实 CC BY-SA 4.0 文档授权；不得由提交记录推定） | 尚无可核实明确授权记录；保留基础许可与既有贡献边界 |"
         )
         _add_human_row(set(ent["keys"]), set(ent["ghids"]))
         added_items.append({"kind": "human", "id": pid, "name": dname, "roles": roles, "commit": ent["first_sha"][:8]})
@@ -770,7 +770,7 @@ def sync_manifest(
             f"| `{tid}`；{safe_aname}（AI 编程辅助工具） | {acct} | "
             f"在人类维护者指令、审阅与提交操作下参与工程辅助（Git 字段角色：{roles}） | "
             f"见本仓库 Git 提交历史 `Co-authored-by` / 工具记录 | 待关联实际人类主体（工具本身非版权许可授权主体） | "
-            f"由工作流自 Git 历史自动登记；工具本身不标注附加条款同意状态，依 v1.6.7-r4 第 1.4、1.8 款处理 |"
+            f"由工作流自 Git 历史自动登记；工具本身非独立版权许可授权主体 |"
         )
         agent_keys.add(f"name:{agent['ckey']}")
         agent_keys.update(f"email:{em}" for em in agent["all_emails"])
@@ -1002,7 +1002,7 @@ def main(argv: list[str] | None = None) -> int:
         ):
             msg = (
                 "chore(licenses): 自动同步 ASSETS_LICENSES.md 新增贡献记录 [skip ci]\n\n"
-                "文档: 依据当前完整 Git 提交历史增量登记新增人类贡献者（默认未发表意见）与 AI 辅助工具至 ASSETS_LICENSES.md。\n\n"
+                "文档: 依据当前完整 Git 提交历史增量登记新增人类贡献者（默认待核实）与 AI 辅助工具至 ASSETS_LICENSES.md。\n\n"
                 "[skip-hooks]\n"
                 "Generated-by: GitHub Actions\n"
             )
@@ -1068,7 +1068,7 @@ def main(argv: list[str] | None = None) -> int:
     ):
         msg = (
             "chore(licenses): 自动同步 ASSETS_LICENSES.md 新增贡献记录 [skip ci]\n\n"
-            "文档: 依据当前完整 Git 提交历史增量登记新增人类贡献者（默认未发表意见）与 AI 辅助工具至 ASSETS_LICENSES.md。\n\n"
+            "文档: 依据当前完整 Git 提交历史增量登记新增人类贡献者（默认待核实）与 AI 辅助工具至 ASSETS_LICENSES.md。\n\n"
             "[skip-hooks]\n"
         )
         subprocess.run(

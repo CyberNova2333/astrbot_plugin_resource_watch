@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LGPL-3.0-only
 """Finite, original samples executed by the real probes/state/render modules.
 
 Nothing here discovers a URL, opens a connection or submits a notification.

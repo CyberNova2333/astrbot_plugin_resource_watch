@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LGPL-3.0-only
 // Real browser acceptance; no mocked responses or aborted requests.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';

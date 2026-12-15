@@ -305,8 +305,8 @@ class EndpointSyntaxTests(unittest.TestCase):
         for path in (
             'tools\\check-no-endpoints.py',
             'ASSETS_LICENSES.md',
-            'IMPLEMENTATION-GUIDE.zh-en.md',
-            'LICENSE-ADDITIONAL_TERMS-zh-CN.md',
+            'LICENSE',
+            'licenses\\GPL-3.0.txt',
             'docs-site\\public\\diagrams\\monitor-architecture.html',
             'docs-site\\.vitepress\\theme\\vendor\\animejs\\anime.esm.min.js',
             'docs-site\\.vitepress\\theme\\fonts\\IBM-Plex-Sans-LICENSE.txt',
@@ -457,8 +457,8 @@ class GitObjectTests(unittest.TestCase):
         token = 'ghp_' + 'AbCdEf1234567890AbCdEf12'
         exempt_files = (
             'ASSETS_LICENSES.md',
-            'IMPLEMENTATION-GUIDE.zh-en.md',
-            'LICENSE-ADDITIONAL_TERMS-en.md',
+            'LICENSE',
+            'licenses/GPL-3.0.txt',
             'docs-site/public/diagrams/arch.html',
         )
         for rel in exempt_files:

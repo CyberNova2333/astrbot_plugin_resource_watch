@@ -29,10 +29,7 @@
 
 ## 贡献与授权 / Contribution and licensing
 
-- [ ] 我拥有提交内容所需的授权权限，并按适用的原有许可证及贡献指南提供贡献。 / I have the necessary rights and submit under the applicable existing licenses and contribution policy.
-
-<!-- 如涉及 AGPL 附加条款，请按 CONTRIBUTING.md 分别写明附加要求和第 9.5–9.6 款有条件附加许可的授权材料、范围；未声明不推定同意。此处不改变既有许可。 -->
-附加条款授权（如适用）/ Additional terms (if applicable):
+- [ ] 我拥有提交内容所需的授权权限，并按适用的许可证（第一方源码为 `LGPL-3.0-only`）及贡献指南提供贡献。 / I have the necessary rights and submit under the applicable licenses (`LGPL-3.0-only` for first-party code) and contribution policy.
 
 ### 文档独立授权 / Separate documentation license
 

@@ -23,7 +23,7 @@
 
 `demo-info.json` 记录精确来源提交、固定数据摘要及核心输入文件摘要；`asset-manifest.json` 逐文件记录路径、字节数与 SHA-256。校验器核对完整路径集合、原始许可字节、固定域名、实际核心再生成结果、HTML 和脚本；修改后重新计算文件摘要也不能使域名、脚本、样例或许可篡改通过。SHA-256 绑定产物完整性，探针里的 MD5 继续使用被模拟客户端的分块判据，两者职责不同。
 
-界面和固定样例是本项目原创材料，按项目 AGPL-3.0-only 与附加条款提供。回放不捆绑第三方运行期脚本、字体、Python 包或二进制资产。站点提供 5 份完整许可/署名材料和精确对应源码链接，既有文档主题的第三方许可继续按原文档构建流程保留。
+界面和固定样例是本项目原创材料，按项目 `LGPL-3.0-only` 提供。回放不捆绑第三方运行期脚本、字体、Python 包或二进制资产。站点提供完整 `LICENSE`（LGPL-3.0-only）、所引用的 `GPL-3.0.txt`、`ASSETS_LICENSES.md` 清单与精确对应源码链接，既有文档主题的第三方许可继续按原文档构建流程保留。
 
 ```sh
 python3 tools/build_public_demo.py build --output /tmp/astrbot-replay-review --source-commit "$(git rev-parse HEAD)" --review

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: LGPL-3.0-only
 // Presentation only. All probe, state and message results were computed in Python.
 (() => {
   'use strict';

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: LGPL-3.0-only
 """Replay contracts: real core semantics, closed inputs and complete artifacts."""
 import asyncio
 from copy import deepcopy

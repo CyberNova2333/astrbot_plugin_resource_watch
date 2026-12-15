@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# SPDX-License-Identifier: AGPL-3.0-only
-# This file is part of AstrBot Resource Monitor and is licensed under GNU AGPLv3 with Additional Terms (see LICENSE and LICENSE-ADDITIONAL_TERMS-zh-CN.md; ref: LICENSE-ADDITIONAL_TERMS-en.md).
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 """守住铁律 1：**任何具体地址、凭证都不进版本库**。
 
 用法：python3 tools/check-no-endpoints.py [--verbose] [--commits-stdin]
@@ -75,8 +75,7 @@ ALLOWED_MAIL_DOMAINS = ("anthropic.com", "openai.com", "moonshot.cn",
 
 # 豁免 URL/邮箱/裸主机检查的文件：许可证原文、图表以及本脚本自己；
 # 其中除本脚本自身外，仍执行 SECRETS 凭证扫描。
-EXEMPT_PATHS = ("LICENSE", "LICENSE-ADDITIONAL_TERMS-zh-CN.md",
-                "LICENSE-ADDITIONAL_TERMS-en.md", "IMPLEMENTATION-GUIDE.zh-en.md",
+EXEMPT_PATHS = ("LICENSE", "licenses/GPL-3.0.txt",
                 "ASSETS_LICENSES.md", "THIRD-PARTY-NOTICES.md",
                 "tools/check-no-endpoints.py")
 

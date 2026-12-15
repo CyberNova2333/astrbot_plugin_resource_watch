@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-3.0-only
 """Regenerate project-authored SVG/text while preserving the bundled viewer.
 
 Run from the repository: python3 docs-site/scripts/render-architecture.py [--check]
