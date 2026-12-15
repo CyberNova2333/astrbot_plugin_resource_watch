@@ -22,7 +22,7 @@ import math
 import os
 import sys
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
 from .discovery import ContentError, parse_mirrors
@@ -208,6 +208,37 @@ def _mirror_from_line(item) -> dict:
     return {"base": text}
 
 
+def _packages_from_lines(value) -> dict:
+    """面板行格式「版本文件=包名」→ 映射；也接住本来就是映射的写法。
+
+    AstrBot 的配置表单只能给字符串列表，表达不了对象映射——mirrors 用行格式
+    接住过一次，这里照做。看不懂的行直接报错：猜一个包名等于拿整包核对
+    的结论去赌运气。
+    """
+    if value is None:
+        return {}
+    if isinstance(value, dict):
+        if any(not isinstance(k, str) or not isinstance(v, str) for k, v in value.items()):
+            raise ConfigError("packages 的键和值必须是字符串")
+        return {k.strip(): v.strip() for k, v in value.items() if k.strip()}
+    if not isinstance(value, list) or any(not isinstance(x, str) for x in value):
+        raise ConfigError("packages 必须是「版本文件=包名」行数组或字符串映射")
+    mapping: Dict[str, str] = {}
+    for line in value:
+        text = line.strip()
+        if not text:
+            continue
+        name, sep, package = text.partition("=")
+        name, package = name.strip(), package.strip()
+        if not sep or not name or not package:
+            raise ConfigError(
+                "packages 行看不懂：%r（应为「版本文件=包名」，如 version.json=hotfix.txt）" % line)
+        if name in mapping and mapping[name] != package:
+            raise ConfigError("packages 里 %s 对应了两个不同的包名" % name)
+        mapping[name] = package
+    return mapping
+
+
 def _strings(value, label: str, *, allow_single: bool = False) -> List[str]:
     if value is None:
         return []
@@ -286,7 +317,7 @@ def normalize_source(data: dict) -> dict:
             "type": "mirrors",
             "mirrors": [_mirror_from_line(x) for x in raw_mirrors],
             "version_files": data.get("version_files"),
-            "packages": data.get("packages")}})
+            "packages": _packages_from_lines(data.get("packages"))}})
 
     urls = _strings(data.get("entry_urls"), "entry_urls", allow_single=True)
     primary = data.get("entry_url")

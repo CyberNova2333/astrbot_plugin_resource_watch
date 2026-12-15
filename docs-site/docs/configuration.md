@@ -19,7 +19,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 
 | 维度 | 模式 A：`endpoint`（`entry_url`） | 模式 B：`mirrors`（本地镜像列表） |
 | --- | --- | --- |
-| 填写方式 | WebUI 填 `entry_url`（可选 `entry_urls`），或 JSON 中写 `source: { "type": "endpoint", "urls": [...] }` | WebUI 填 `mirrors: ["线路甲=https://a.example.test/"]`（可选 `version_files`），或 JSON 写 `source: { "type": "mirrors", ... }` |
+| 填写方式 | WebUI 填 `entry_url`（可选 `entry_urls`），或 JSON 中写 `source: { "type": "endpoint", "urls": [...] }` | WebUI 填 `mirrors: ["线路甲=https://a.example.test/"]`（可选 `version_files` 与 `packages`），或 JSON 写 `source: { "type": "mirrors", ... }` |
 | 适用场景 | 拥有线上统一入口 JSON，且客户端也依赖该地址发现线路与阈值 | 无中心入口，或只需直接盯着几条静态镜像域名可用性与文件完整性 |
 | 阈值与热更发现 | 自动读取远端 JSON 中的 `settings.min_speed_kbps`、`client.version`、`proxy.base` 与 `watch` 段 | 无法拿到线上 `settings` 阈值（速率探针保持 `未判定`）；需手动填 `version_files`/`packages` 才测热更 |
 | 入口单点特征 | 有单点；但主入口失败时可附带检查 `entry_urls` 备用出口与未过期快照线索 | 无上游配置源单点，完全直连镜像检查 |
@@ -31,7 +31,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | 配置路径 | 默认值 | 下限 / 约束 | 作用说明 |
 | --- | --- | --- | --- |
 | `entry_url` / `entry_urls` | `""` / `[]` | 须为合法公网 `http(s)` URL | 配置源 A 主入口与可选备用入口；备用仅在主入口失败时用于定位故障性质，**不会降级主入口 P0** |
-| `mirrors` / `version_files` / `packages` | `[]` / `[]` / `{}` | WebUI `mirrors` 支持 `"名称=URL"` 或纯 URL；JSON 下支持 `packages` 映射 | 配置源 B；`packages` 仅在本地 JSON 配置 `source` 对象时可直接映射（如 `{"version_a.json": "a.zip"}`） |
+| `mirrors` / `version_files` / `packages` | `[]` / `[]` / `[]` | WebUI `mirrors` 支持 `"名称=URL"` 或纯 URL；`packages` 支持 `"版本文件=包名"` 行格式（如 `version.json=hotfix.txt`） | 配置源 B；配对 `packages` 的版本文件才会做整包流式核对，本地 JSON 也可直接写映射对象（如 `{"version_a.json": "a.zip"}`） |
 | `notify.sessions` | `[]` | 支持列表或逗号分隔字符串 | 完整 AstrBot `unified_msg_origin`（UMO），推荐用 `/线路 状态` 在目标会话确认通畅后回填 |
 | `notify.at_all_on_p0` | `true` | 布尔值 | 仅在所有启用线路同类故障升级为 `P0` 时尝试 @全体；QQ 官方平台会降级为纯文本说明 |
 | `notify.prefix` | `""` | 字符串 | 实例前缀（如 `境内`、`境外`），多实例部署同一群时用于区分来源 |
@@ -79,5 +79,5 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 **Q4：修改了磁盘 `config.json` 但没有生效，或者旧故障一直重复上报？**
 请两步核查：第一，当 WebUI 面板写入了有效源时，`watch/config.py` 会优先消费 WebUI 配置，只有面板源无效或为空时才回退 `RESOURCE_WATCH_CONFIG` 环境变量；第二，检查 `runtime.state_dir` 是否挂载在可写且重启保留的目录，若 `watch-state.json` 每次重启被清空，插件无法记住 `AlertState` 历史与已覆盖分块游标。
 
-**Q5：为什么 `mirrors` 模式无法在 WebUI 表单里直接配 `packages` 映射？**
-AstrBot WebUI 的列表组件只能录入字符串列表，因此 WebUI 提供了 `mirrors`（支持 `名称=https://a.example.test/`）与 `version_files`；如需在无中心入口下同时对整包做流式 MD5 核对，请通过 `RESOURCE_WATCH_CONFIG` 指向本地 JSON 文件并使用 `source: { "type": "mirrors", "mirrors": [...], "version_files": [...], "packages": {...} }`。
+**Q5：`mirrors` 模式下如何在 WebUI 里配 `packages` 做整包核对？**
+WebUI 面板的 `packages` 字段一行一条「版本文件=包名」（如 `version.json=hotfix.txt`），与 `mirrors` 的行格式同理；配对的版本文件会做整包流式 MD5/长度核对，没配对的只探版本 json。本地 JSON 文件也仍可直接写映射对象：`source: { "type": "mirrors", ..., "packages": {"version.json": "hotfix.txt"} }`。

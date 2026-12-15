@@ -17,7 +17,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 
 | Aspect | Mode A: `endpoint` (`entry_url`) | Mode B: `mirrors` (Static List) |
 | --- | --- | --- |
-| How to configure | WebUI `entry_url` (plus optional `entry_urls`), or JSON `source: {"type": "endpoint", "urls": [...]}` | WebUI `mirrors: ["MirrorA=https://a.example.test/"]` (+ `version_files`), or JSON `source: {"type": "mirrors", ...}` |
+| How to configure | WebUI `entry_url` (plus optional `entry_urls`), or JSON `source: {"type": "endpoint", "urls": [...]}` | WebUI `mirrors: ["MirrorA=https://a.example.test/"]` (+ optional `version_files` and `packages`), or JSON `source: {"type": "mirrors", ...}` |
 | Threshold & update discovery | Auto-discovers `settings.min_speed_kbps`, `client.version`, `proxy.base`, and `watch` | No central thresholds (`线路速率` stays `unknown=True`); add `version_files`/`packages` explicitly if needed |
 | Single point of failure | Yes; when `entry_url` fails, `Monitor` probes `entry_urls` and non-expired `last_good_snapshot` for diagnostic context only | No central config dependency (`entry_url` precedence applies if both are filled) |
 
@@ -26,7 +26,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | Key Path | Default | Minimum / Constraint | Purpose |
 | --- | --- | --- | --- |
 | `entry_url` / `entry_urls` | `""` / `[]` | Public `http(s)` URL(s) | Primary endpoint & optional backups (backups help classify primary outage; never downgrade primary P0) |
-| `mirrors` / `version_files` / `packages` | `[]` / `[]` / `{}` | WebUI supports `"Name=URL"` strings | Static mirrors mode; full `packages` map requires JSON `source` object via `RESOURCE_WATCH_CONFIG` |
+| `mirrors` / `version_files` / `packages` | `[]` / `[]` / `[]` | WebUI supports `"Name=URL"` strings for `mirrors` and `"version_file=package"` lines for `packages` (e.g. `version.json=hotfix.txt`) | Static mirrors mode; only paired `packages` entries get the full-package streaming check. A local JSON `source` object may keep a plain map |
 | `notify.sessions` | `[]` | List or comma-separated string | Full AstrBot `unified_msg_origin` (UMO) targets; QQ official uses OpenID UMOs, never raw QQ numbers |
 | `notify.at_all_on_p0` | `true` | Boolean | Mention all only on P0 all-mirror outage (degrades to plain text on QQ official) |
 | `notify.prefix` | `""` | String | Instance label (e.g., region tag) when multiple deployments post into one group |

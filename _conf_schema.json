@@ -23,6 +23,12 @@
     "hint": "只在「直接给线路表」模式下用；用 entry_url 时由那份文档自己声明。不填就不探热更——不知道该探什么时保持沉默。",
     "default": []
   },
+  "packages": {
+    "description": "配置源 B：版本文件对应的包名（可选）",
+    "type": "list",
+    "hint": "只在「直接给线路表」模式下用；一行一条「版本文件=包名」，如 version.json=hotfix.txt。配了对的版本文件才会做整包流式核对，没配对的只探版本 json；用 entry_url 时以那份文档 watch 段声明的为准。",
+    "default": []
+  },
   "notify": {
     "description": "通知",
     "type": "object",

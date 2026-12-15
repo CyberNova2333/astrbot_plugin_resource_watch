@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-15：面板补齐静态镜像模式的版本包映射
+
+- 触发：真实 AstrBot 功能实测发现，`mirrors`（静态线路表）模式下 `_conf_schema.json` 没有 `packages` 字段——AstrBot 面板只能表达字符串列表，手加进配置文件的映射也会被宿主按 schema 归一化剥掉，「热更包整包核对」在纯面板配置的静态模式下不可达（入口模式由远端文档 `watch.packages` 声明、本地 JSON `source` 对象两条替代路径不受影响）。
+- 变更：`_conf_schema.json` 新增 `packages` 行格式字段（一行一条「版本文件=包名」，如 `version.json=hotfix.txt`，仿 `mirrors` 的行格式）；`watch/config.py` 新增 `_packages_from_lines` 解析器接入面板分支——看不懂的行、空键值、同名不同包一律 `ConfigError` 不猜，格式错误与其它面板输入一样按既有规则回退本地配置文件；对象映射写法继续兼容。
+- 验证：新增单元测试覆盖行格式→映射、行/映射两写法等价、空列表、以及七种非法输入的拒绝；docs-site 中英配置页（填写方式、参数矩阵、FAQ Q5）同步改为行格式说明。真实 AstrBot v4.30.4 容器按面板路径填行后，整包核对按预期执行（详见随后的提交说明）。
+- 范围：`watch/` 判据层与探针逻辑未改动；入口模式的远端声明路径与本地 JSON 路径行为不变。
+
+Synced through 54628e354ee89185c8df3e6be0b5ca94c52187fe（本次补齐随后续 feat 提交落地）
+
 ## 2026-12-15：修复真实 AstrBot 安装时的依赖冲突
 
 - 触发：维护者在真实 AstrBot 上安装本插件时安装失败。用官方 Docker 镜像复现：AstrBot（v4.30.4）在安装时做依赖预检查，宿主环境 aiohttp 低于 `requirements.txt` 旧下限 `>=3.14.5` 时（真实部署常见 3.12.x），版本不匹配被判定为缺失依赖并触发 pip 安装，随后与 AstrBot 核心依赖保护（`aiohttp==3.12.15`）冲突，报 `DependencyConflictError: aiohttp>=3.14.5 vs (constraint) aiohttp==3.12.15`，安装被拒绝；官方容器内 pip 亦实测无法访问 files.pythonhosted.org。

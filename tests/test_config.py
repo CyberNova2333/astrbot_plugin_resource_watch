@@ -117,6 +117,26 @@ class SourceShapeTest(unittest.TestCase):
             with self.subTest(key=key, value=value), self.assertRaises(ConfigError):
                 from_mapping({"source": source})
 
+    def test_webui_package_lines_build_the_same_mapping_as_dict_form(self):
+        lines = from_mapping({"mirrors": ["https://a.example.test/"],
+                              "packages": ["version.json=hotfix.txt",
+                                           "meta.json = package.zip", ""]})
+        self.assertEqual(lines.source["packages"],
+                         {"version.json": "hotfix.txt", "meta.json": "package.zip"})
+        as_dict = from_mapping({"mirrors": ["https://a.example.test/"],
+                                 "packages": {"version.json": "hotfix.txt",
+                                              "meta.json": "package.zip"}})
+        self.assertEqual(as_dict.source["packages"], lines.source["packages"])
+        empty = from_mapping({"mirrors": ["https://a.example.test/"], "packages": []})
+        self.assertEqual(empty.source["packages"], {})
+
+    def test_webui_package_lines_reject_ambiguous_or_malformed_input(self):
+        for value in (42, [42], ["hotfix.txt"], ["=hotfix.txt"], ["version.json="],
+                     ["version.json=hotfix.txt", "version.json=package.zip"],
+                     {"version.json": 42}):
+            with self.subTest(value=value), self.assertRaises(ConfigError):
+                from_mapping({"mirrors": ["https://a.example.test/"], "packages": value})
+
 
 class FallbackTest(unittest.TestCase):
     def test_malformed_webui_input_falls_back_to_local_file(self):
