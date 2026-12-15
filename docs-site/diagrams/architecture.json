@@ -1,0 +1,402 @@
+{
+  "schemaVersion": 1,
+  "html": "monitor-architecture.html",
+  "baselineRevision": "7f4276c4399b6a430d7569398521c06d990961ff",
+  "evidenceBasis": "2026-12-03 当前源码工作树；不等同于远端发布或线上/实机验收",
+  "size": [
+    1120,
+    720
+  ],
+  "title": "AstrBot Resource Monitor · 资源线路检查",
+  "description": "线上依据驱动内容探测，观测结果经告警状态机进入持久化通知流程",
+  "nodes": [
+    {
+      "id": "host",
+      "label": "AstrBot 宿主接线",
+      "sublabel": [
+        "生命周期 / 命令 / 周期"
+      ],
+      "context": "main.py 接入 AstrBot，启动检查及投递循环；判据层不依赖 AstrBot。",
+      "at": [
+        60,
+        80
+      ],
+      "kind": "external",
+      "evidence": [
+        "main.py:31-43",
+        "main.py:66-110"
+      ]
+    },
+    {
+      "id": "monitor",
+      "label": "Monitor 周期协调",
+      "sublabel": [
+        "run_cycle / run_slow_cycle"
+      ],
+      "context": "每轮发现当前依据、调度探针、汇总结果和覆盖；不写配置或自动切换资源源。",
+      "at": [
+        435,
+        80
+      ],
+      "kind": "backend",
+      "evidence": [
+        "watch/runner.py:90-180"
+      ]
+    },
+    {
+      "id": "discovery",
+      "label": "配置与清单发现",
+      "sublabel": [
+        "线上同源依据"
+      ],
+      "context": "当前线上配置和镜像清单提供线路、文件与判据；读取失败不以旧配置判绿。",
+      "at": [
+        810,
+        80
+      ],
+      "kind": "backend",
+      "evidence": [
+        "watch/runner.py:101-132",
+        "watch/sources.py",
+        "watch/discovery.py"
+      ]
+    },
+    {
+      "id": "json",
+      "label": "本机 JSON 状态",
+      "sublabel": [
+        "状态 / 覆盖 / 待发通知"
+      ],
+      "context": "保存运行状态和通知队列；这是本机状态文件，不是 CPU 或内存指标数据库。",
+      "at": [
+        60,
+        300
+      ],
+      "kind": "database",
+      "evidence": [
+        "main.py:315-335",
+        "watch/store.py"
+      ]
+    },
+    {
+      "id": "state",
+      "label": "告警状态机",
+      "sublabel": [
+        "确认窗口 / 去重 / 恢复"
+      ],
+      "context": "按观测确定性、连续失败窗口、上游抑制、静音及恢复规则形成通知。",
+      "at": [
+        435,
+        300
+      ],
+      "kind": "security",
+      "evidence": [
+        "watch/state.py",
+        "watch/runner.py:173-180"
+      ]
+    },
+    {
+      "id": "probes",
+      "label": "内容与线路探针",
+      "sublabel": [
+        "Range / MD5 / TLS"
+      ],
+      "context": "检查清单、内容、Range 切片与证书；HTTP 200 不能单独证明内容正确。",
+      "at": [
+        810,
+        300
+      ],
+      "kind": "backend",
+      "evidence": [
+        "watch/probes.py",
+        "watch/runner.py:147-173"
+      ]
+    },
+    {
+      "id": "delivery",
+      "label": "AstrBot 消息适配",
+      "sublabel": [
+        "会话投递 / 确认"
+      ],
+      "context": "逐接收者发送前重查状态；QQ 官方调用成功只记 submitted，保留查询与人工确认。",
+      "at": [
+        60,
+        520
+      ],
+      "kind": "messagebus",
+      "evidence": [
+        "main.py:164-224",
+        "main.py:276-313"
+      ]
+    },
+    {
+      "id": "outbox",
+      "label": "持久化待发通知",
+      "sublabel": [
+        "重试 / 静音 / 恢复重查"
+      ],
+      "context": "待发队列随状态保存；保存失败或仅提交成功不能被当作用户确认送达。",
+      "at": [
+        435,
+        520
+      ],
+      "kind": "backend",
+      "evidence": [
+        "main.py:137-224",
+        "main.py:244-274",
+        "main.py:319-329"
+      ]
+    },
+    {
+      "id": "http",
+      "label": "公网 HTTP 访问层",
+      "sublabel": [
+        "URL / DNS / 重定向检查"
+      ],
+      "context": "HTTP 请求通过 watch/http.py 的 URL、解析和重定向约束；仓库端点检查脚本不在此运行链上。",
+      "at": [
+        810,
+        520
+      ],
+      "kind": "backend",
+      "evidence": [
+        "watch/http.py:44-108",
+        "watch/http.py:173-279"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "host",
+      "to": "monitor",
+      "label": "触发检查",
+      "points": [
+        [
+          310,
+          130
+        ],
+        [
+          435,
+          130
+        ]
+      ],
+      "labelAt": [
+        372,
+        124
+      ],
+      "dashed": false
+    },
+    {
+      "from": "monitor",
+      "to": "discovery",
+      "label": "获取当前依据",
+      "points": [
+        [
+          685,
+          130
+        ],
+        [
+          810,
+          130
+        ]
+      ],
+      "labelAt": [
+        747,
+        124
+      ],
+      "dashed": false
+    },
+    {
+      "from": "discovery",
+      "to": "probes",
+      "label": "配置与清单",
+      "points": [
+        [
+          935,
+          180
+        ],
+        [
+          935,
+          300
+        ]
+      ],
+      "labelAt": [
+        935,
+        244
+      ],
+      "dashed": false
+    },
+    {
+      "from": "monitor",
+      "to": "probes",
+      "label": "调度探针",
+      "points": [
+        [
+          685,
+          155
+        ],
+        [
+          747,
+          155
+        ],
+        [
+          747,
+          350
+        ],
+        [
+          810,
+          350
+        ]
+      ],
+      "labelAt": [
+        747,
+        244
+      ],
+      "dashed": false
+    },
+    {
+      "from": "probes",
+      "to": "http",
+      "label": "HTTP 读取",
+      "points": [
+        [
+          935,
+          400
+        ],
+        [
+          935,
+          520
+        ]
+      ],
+      "labelAt": [
+        935,
+        464
+      ],
+      "dashed": false
+    },
+    {
+      "from": "monitor",
+      "to": "state",
+      "label": "观测结果",
+      "points": [
+        [
+          560,
+          180
+        ],
+        [
+          560,
+          300
+        ]
+      ],
+      "labelAt": [
+        560,
+        244
+      ],
+      "dashed": false
+    },
+    {
+      "from": "state",
+      "to": "json",
+      "label": "状态快照",
+      "points": [
+        [
+          435,
+          350
+        ],
+        [
+          310,
+          350
+        ]
+      ],
+      "labelAt": [
+        372,
+        344
+      ],
+      "dashed": false
+    },
+    {
+      "from": "state",
+      "to": "outbox",
+      "label": "确认或恢复",
+      "points": [
+        [
+          560,
+          400
+        ],
+        [
+          560,
+          520
+        ]
+      ],
+      "labelAt": [
+        560,
+        464
+      ],
+      "dashed": false
+    },
+    {
+      "from": "outbox",
+      "to": "delivery",
+      "label": "逐会话投递",
+      "points": [
+        [
+          435,
+          570
+        ],
+        [
+          310,
+          570
+        ]
+      ],
+      "labelAt": [
+        372,
+        564
+      ],
+      "dashed": false
+    },
+    {
+      "from": "outbox",
+      "to": "json",
+      "label": "保存待发",
+      "points": [
+        [
+          435,
+          595
+        ],
+        [
+          372,
+          595
+        ],
+        [
+          372,
+          375
+        ],
+        [
+          310,
+          375
+        ]
+      ],
+      "labelAt": [
+        372,
+        470
+      ],
+      "dashed": false
+    }
+  ],
+  "cards": [
+    {
+      "title": "被监控的是资源内容",
+      "items": [
+        "不采集宿主 CPU、内存和网络用量；主要检查下载线路、清单与内容一致性。",
+        "tools/check-no-endpoints.py 是仓库内容维护检查，不是运行时 HTTP 探针或隔离沙箱。"
+      ]
+    },
+    {
+      "title": "观测与投递边界",
+      "items": [
+        "配置不可用或探针不确定时不把状态判绿；插件只读观察，不写配置、不自动换线。",
+        "通知持久化、提交给消息平台和人工确认是不同状态；离线测试不证明真实送达。"
+      ]
+    }
+  ]
+}

@@ -14,7 +14,7 @@
   "order": 10,
   "repository": "https://github.com/CyberNova2333/astrbot-resource-monitor",
   "homepage": "https://astrbot-resource-monitor.cbnv.me",
-  "docsUrl": "https://docs.cbnv.me/astrbot-resource-monitor/docs/",
+  "docsUrl": "https://docs.cbnv.me/astrbot-resource-monitor/",
   "license": "AGPL-3.0-only",
   "primaryLanguage": "Python",
   "techStack": [
@@ -26,24 +26,29 @@
   ],
   "tags": [
     "astrbot-plugin",
-    "monitoring",
-    "content-check",
-    "alerting"
+    "resource-monitoring",
+    "http-range",
+    "content-verification",
+    "md5",
+    "alerting",
+    "asyncio"
   ],
   "summary": {
-    "zh": "用于 AstrBot 的资源线路定时检查插件，除了看 HTTP 状态码外，还会按清单抽查 Range 分块、文件 MD5 和证书有效期，发现异常时发送消息提醒。",
-    "en": "AstrBot plugin that periodically checks resource download lines by verifying manifest files, HTTP Range slices, MD5 hashes, and TLS certificates."
+    "zh": "只读检查资源下载线路的 AstrBot 插件：依据当前线上配置与清单核对 HTTP Range、MD5 和 TLS，按确认窗口、去重、恢复与静音规则生成并持久化通知。",
+    "en": "Read-only AstrBot monitoring of resource download lines using current configuration and manifests, HTTP Range, MD5, and TLS checks, with confirmation windows, deduplication, recovery, mute, and persistent notifications."
   },
   "highlights": {
     "zh": [
       "不仅检查 HTTP 200，还会核对清单文件、Range 分块字节与 MD5，用来发现 CDN 返回错误页面或文件截断的情况",
       "发起请求前对域名解析结果做公网地址检查，防止误访问内网地址",
-      "支持连续失败确认、重复告警合并、恢复通知与按会话静音"
+      "支持连续失败确认、重复告警合并、恢复通知与按会话静音",
+      "待发通知持久化并逐会话投递；QQ 官方接口提交成功与人工确认送达分开记录"
     ],
     "en": [
       "Checks manifest files, HTTP Range slices, and MD5 hashes to detect corrupted or truncated CDN responses",
       "Validates resolved IPs against private address ranges before making requests",
-      "Includes retry confirmation, alert deduplication, recovery notifications, and per-recipient mute"
+      "Includes retry confirmation, alert deduplication, recovery notifications, and per-recipient mute",
+      "Persists pending notifications and delivers per session; QQ official API submission and human delivery confirmation are tracked separately"
     ]
   },
   "quickStart": [
@@ -61,11 +66,12 @@
   "additionalTermsConsent": {
     "CyberNova": true
   },
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-15",
   "demoUrl": "https://astrbot-resource-monitor.cbnv.me/",
   "demoMode": "playground",
   "demoLabel": {
     "zh": "离线回放：线路检查与告警",
     "en": "Offline replay: checks and alerts"
-  }
+  },
+  "architectureUrl": "https://docs.cbnv.me/astrbot-resource-monitor/diagrams/monitor-architecture.html"
 }
