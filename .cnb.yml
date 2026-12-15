@@ -1,20 +1,3 @@
-.sync-assets-licenses: &sync-assets-licenses
-  name: 检查并增量同步 ASSETS_LICENSES.md（默认停用）
-  image: python:3.12-bookworm
-  if: '[ "${ENABLE_MANIFEST_SYNC:-false}" = "true" ]'
-  script: |
-    set -eu
-    export MIRROR_WEB_ENDPOINT="${CNB_WEB_ENDPOINT:-}"
-    export MIRROR_REPO_SLUG="${CNB_REPO_SLUG:-}"
-    export MIRROR_TOKEN_USER="${CNB_TOKEN_USER_NAME:-cnb}"
-    export MIRROR_TOKEN="${CNB_TOKEN:-}"
-    export MIRROR_BRANCH="${CNB_BRANCH:-main}"
-    export MIRROR_REF_TYPE="${CNB_REF_TYPE:-}"
-    export MIRROR_COMMITTER_NAME="cnb"
-    export MIRROR_COMMITTER_EMAIL="noreply@example.test"
-    export MIRROR_NOREPLY_DOMAIN="cnb."
-    python3 .github/scripts/sync_assets_licenses.py mirror
-
 .check-code: &check-code
   name: 地址守卫与判据层测试
   image: python:3.12-bookworm
@@ -43,16 +26,3 @@ $:
       stages:
         - *check-code
         - *build-docs
-
-  web_trigger_assets_licenses:
-    - name: 手动校验并增量同步 ASSETS_LICENSES.md
-      docker:
-        image: python:3.12-bookworm
-      env:
-        ENABLE_MANIFEST_SYNC: "true"
-      lock:
-        key: assets_licenses_manual
-        wait: true
-        cancel-in-wait: true
-      stages:
-        - *sync-assets-licenses

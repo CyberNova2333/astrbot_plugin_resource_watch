@@ -27,14 +27,4 @@
 - [ ] 遵循本仓库现行提交、署名、签名与分支要求；未绕过测试或安全门禁。
 - [ ] 未引入凭据、个人敏感数据、未经授权的第三方素材；新增第三方内容已记录来源及有效许可。
 
-## 贡献与授权 / Contribution and licensing
-
-- [ ] 我拥有提交内容所需的授权权限，并按适用的许可证（第一方源码为 `LGPL-3.0-only`）及贡献指南提供贡献。 / I have the necessary rights and submit under the applicable licenses (`LGPL-3.0-only` for first-party code) and contribution policy.
-
-### 文档独立授权 / Separate documentation license
-
-<!-- 仅适用于拟纳入统一文档站的原创文档表达。混合提交中请明确路径/范围，第三方材料和软件代码不在此确认范围内；无此类贡献请填写 N/A。 -->
-
-- [ ] 对下列我有权授权、拟纳入官方文档站的原创文档内容，我在保留原有许可的同时另行授予 CC BY-SA 4.0 许可。 / For the original documentation listed below that I am authorized to license and that is intended for the official documentation site, I additionally grant a CC BY-SA 4.0 license without revoking existing grants.
-
-授权路径及范围 / Covered paths and scope:
+<!-- 提交贡献适用本仓库标准开源协议：第一方源码为 LGPL-3.0-only（LICENSE），docs-site/ 原创文档同时适用 CC BY-SA 4.0；引入第三方组件或资产请按 CONTRIBUTING.md 与 ASSETS_LICENSES.md 记录来源及原有效许可。 -->

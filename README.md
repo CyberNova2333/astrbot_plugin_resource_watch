@@ -95,9 +95,9 @@ python3 -m unittest discover -s tests -t . -v
 
 ## 许可与安全规范
 
-**文档的独立授权：** 由 CyberNova 原创并享有相应许可权、纳入官方文档站的文档内容，在保留原有效许可的同时，另行依据 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权，计划通过 [统一文档站](https://docs.cbnv.me/astrbot-resource-monitor/) 集中发布。此项非排他性授权不扩展至软件代码、第三方材料或单独授权资产，不撤销或限制既有许可；授权范围与贡献要求见 [ASSETS_LICENSES.md](ASSETS_LICENSES.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
+**文档独立许可：** `docs-site/` 与 `repo-docs/` 中纳入官方文档站的原创文档内容，在保留原有效许可的同时，另行依据 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供，计划通过 [统一文档站](https://docs.cbnv.me/astrbot-resource-monitor/) 集中发布；不扩展至软件代码、第三方材料或独立资产，不撤销既有许可。边界见 [ASSETS_LICENSES.md](ASSETS_LICENSES.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 - **开源协议与组合兼容**：本插件源码（含独立无框架依赖的 `watch/` 判据与探针层）依据 [GNU Lesser General Public License v3.0](LICENSE)（`LGPL-3.0-only`）授权分发，并在 [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) 随附所引用的完整 GNU GPLv3 原文。当本插件加载进 [AstrBot](https://astrbot.app/)（`AGPL-3.0`）宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务；请长期保留 `runtime.state_dir` 以避免重启后丢失待发通知和静音状态。
 - **零端点防泄漏原则**：仓库不随源码分发任何真实入口、线路域名、会话 ID 或访问令牌，文档与样例统一使用 RFC 6761 保留域名 `example.test`。
 - **提交与安全披露**：所有代码与文档变更提交前必须通过 `python3 tools/check-no-endpoints.py --verbose`，协作流程与安全上报通道见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [SECURITY.md](SECURITY.md)。
-- **文档与资产独立边界**：`docs-site/` 中经明确授权的原创文档内容另行适用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，文档站内自托管字体（`SIL OFL 1.1`）与内嵌前端动效库（`MIT`）保留各自原有有效许可；人员署名、AI 辅助工具与上游/第三方组件完整清单见 [`ASSETS_LICENSES.md`](ASSETS_LICENSES.md)。
+- **文档与资产独立边界**：`docs-site/` 中的原创文档内容另行适用 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)，文档站内自托管字体（`SIL OFL 1.1`）与内嵌前端动效库（`MIT`）保留各自原有有效许可；人员署名、AI 辅助工具与上游/第三方组件完整清单见 [`ASSETS_LICENSES.md`](ASSETS_LICENSES.md)。
