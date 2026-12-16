@@ -1,9 +1,9 @@
 # AstrBot Resource Monitor 人员署名、AI 工具、代码与资产许可综合清单
 
-**标准文件名：** `ASSETS_LICENSES.md`  
-**项目名称：** `AstrBot Resource Monitor`  
-**开发、维护或联合推出主体：** `CyberNova`  
-**上游仓库地址：** `https://github.com/CyberNova2333/astrbot-resource-monitor`  
+**标准文件名：** `ASSETS_LICENSES.md`<br>
+**项目名称：** `AstrBot Resource Monitor`<br>
+**开发、维护或联合推出主体：** `CyberNova`<br>
+**上游仓库地址：** `https://github.com/CyberNova2333/astrbot_plugin_resource_watch`<br>
 **所对应的仓库版本及发行物：** `main` 分支（基于当前仓库及 `LGPL-3.0-only` 许可迁移更新）
 
 **记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪的 Python 插件源码（含独立无框架依赖的 `watch/` 判据层）、`tools/` 守卫脚本、`guardrails/` 护栏脚本与钩子、`tests/` 与 `demo/` 原创实现（CyberNova 唯一著作权并统一按 `LGPL-3.0-only` 授权，所引用的 GPLv3 原文随附于 `licenses/GPL-3.0.txt`）、`requirements.txt`（仅运行期依赖 `aiohttp>=3.8`，Apache-2.0）、`docs-site/` 原创文档（`CC BY-SA 4.0` 独立授权）、docs-site 第一方主题代码（`.vitepress/theme/`、`config.mts`、`data/`，按 `LGPL-3.0-only` 授权）与自托管字体及第三方前端库（各自保留原许可）。未核实范围：用户运行环境自备的 `AstrBot`（`AGPL-3.0`）宿主框架与 Python 第三方运行库（不在本仓库中分发）；当本插件加载进 `AstrBot` 宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务。**不溯及既往**：2026-12-15 许可证迁移之前的提交与发行物仍按其获得时的 `AGPL-3.0` 及当时附加条款继续有效，本次切换仅对之后的版本适用。

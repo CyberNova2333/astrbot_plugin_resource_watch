@@ -20,7 +20,7 @@ help: |
   线上配置现取——插件里不留第二份，抄一份就会漂移。
 version: "0.1.0"
 author: CyberNova2333
-repo: https://github.com/CyberNova2333/astrbot-resource-monitor
+repo: https://github.com/CyberNova2333/astrbot_plugin_resource_watch
 display_name: 资源分发线路监控
 short_desc: 按客户端判据巡检资源镜像线路，把「HTTP 200 但装不上」的静默故障喊出来。
 category: utility

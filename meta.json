@@ -12,7 +12,7 @@
   "category": "cloud-edge",
   "featured": false,
   "order": 10,
-  "repository": "https://github.com/CyberNova2333/astrbot-resource-monitor",
+  "repository": "https://github.com/CyberNova2333/astrbot_plugin_resource_watch",
   "homepage": "https://astrbot-resource-monitor.cbnv.me",
   "docsUrl": "https://docs.cbnv.me/astrbot-resource-monitor/",
   "license": "LGPL-3.0-only",

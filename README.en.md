@@ -50,7 +50,7 @@ Each cycle discovers active mirrors dynamically, filters SSRF/config mutations, 
 Install under AstrBot's plugin directory using package-relative imports and run the offline test suite (`entry_url` or `mirrors` is mandatory; there is no built-in default source):
 
 ```sh
-git clone https://github.com/CyberNova2333/astrbot-resource-monitor.git data/plugins/astrbot_plugin_resource_watch
+git clone https://github.com/CyberNova2333/astrbot_plugin_resource_watch.git data/plugins/astrbot_plugin_resource_watch
 cd data/plugins/astrbot_plugin_resource_watch
 pip install -r requirements.txt
 python3 -m unittest discover -s tests -t . -v

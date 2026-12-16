@@ -1,4 +1,4 @@
-<!-- astrbot-resource-monitor · 请保留适用项并填写真实证据；不适用标记 N/A 并说明理由。 / Keep applicable items; explain N/A and unrun checks. -->
+<!-- astrbot_plugin_resource_watch · 请保留适用项并填写真实证据；不适用标记 N/A 并说明理由。 / Keep applicable items; explain N/A and unrun checks. -->
 
 ## 变更说明 / Summary
 

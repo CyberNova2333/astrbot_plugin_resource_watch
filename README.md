@@ -50,7 +50,7 @@ flowchart LR
 插件通过包内相对导入加载，将仓库放入 AstrBot 的 `data/plugins/` 目录即可验证离线单测并启用（插件启动必须配置 `entry_url` 或 `mirrors`，不内置默认源）：
 
 ```sh
-git clone https://github.com/CyberNova2333/astrbot-resource-monitor.git data/plugins/astrbot_plugin_resource_watch
+git clone https://github.com/CyberNova2333/astrbot_plugin_resource_watch.git data/plugins/astrbot_plugin_resource_watch
 cd data/plugins/astrbot_plugin_resource_watch
 pip install -r requirements.txt
 python3 -m unittest discover -s tests -t . -v

@@ -1,5 +1,13 @@
 # 指南变更记录
 
+## 2026-12-16：GitHub 仓库改名为 astrbot_plugin_resource_watch
+
+- 触发：第三方插件市场源（社区 Astrhub）要求插件仓库名以 `astrbot_plugin_` 开头；官方市场不要求仓库名前缀（只认 `metadata.yaml` 的 `name`，已是 `astrbot_plugin_resource_watch`），已提交的官方审核不受影响——GitHub 对旧仓库 URL 做 301 重定向，旧地址的克隆、归档与网页访问继续可用。
+- 变更：GitHub 仓库 `CyberNova2333/astrbot-resource-monitor` 改名为 `CyberNova2333/astrbot_plugin_resource_watch`；同步 `metadata.yaml`、`meta.json`（`repository`，`slug` 保持不变）、`README.md`/`README.en.md` 克隆命令、`docs-site/.vitepress/config.mts` GitHub 链接、`tools/build_public_demo.py` 与 `ASSETS_LICENSES.md` 的仓库地址及 PR 模板标签；文档站域名与 `/astrbot-resource-monitor/` 路径（`astrbot-resource-monitor.cbnv.me`）不变。
+- 验证：地址守卫、分支卫生、compileall、docs-site 测试与构建、repo-docs 校验通过；单元测试全绿；旧仓库 URL `git ls-remote` 经重定向可用。
+
+Synced through cd41f2fd58409c1a729eb6a98fac0edff9e4ef47（改名同步随后续提交落地）
+
 ## 2026-12-16：第五轮复审确认——混合分组 @全体 边界与过时表述收口
 
 - 触发：第五轮循环审查验证第四轮 2 个提交全部通过，确认 1 项必须修复（`repo-docs/modules/sources-and-degraded.md:17` 仍写「config.example.json 仍含旧示例键」，与已对齐的样例矛盾）及分组边界观察（同组「升级 fire 先到 + 新目标首次 fire」时只看 head 会漏掉首次 P0 @全体）与测试计数陈旧。

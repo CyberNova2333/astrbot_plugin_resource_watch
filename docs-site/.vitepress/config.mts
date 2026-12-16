@@ -20,7 +20,7 @@ export default defineConfig({
           { text: '原理与导览', link: '/docs/architecture' },
         ],
         socialLinks: [
-          { icon: 'github', link: 'https://github.com/CyberNova2333/astrbot-resource-monitor' },
+          { icon: 'github', link: 'https://github.com/CyberNova2333/astrbot_plugin_resource_watch' },
         ],
         sidebar: [
           {
@@ -64,7 +64,7 @@ export default defineConfig({
           { text: 'Architecture', link: '/en/docs/architecture' },
         ],
         socialLinks: [
-          { icon: 'github', link: 'https://github.com/CyberNova2333/astrbot-resource-monitor' },
+          { icon: 'github', link: 'https://github.com/CyberNova2333/astrbot_plugin_resource_watch' },
         ],
         sidebar: [
           {

@@ -18,7 +18,7 @@ from demo.generate import deny_network, generate_sync
 
 SITE = "https://astrbot-resource-monitor.cbnv.me/"
 DOCS = "https://docs.cbnv.me/astrbot-resource-monitor/"
-REPOSITORY = "https://github.com/CyberNova2333/astrbot-resource-monitor"
+REPOSITORY = "https://github.com/CyberNova2333/astrbot_plugin_resource_watch"
 CNAME = "astrbot-resource-monitor.cbnv.me\n"
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 LICENSES = (("LICENSE", "LICENSE"), ("GPL-3.0.txt", "licenses/GPL-3.0.txt"), ("ASSETS_LICENSES.md", "ASSETS_LICENSES.md"))
