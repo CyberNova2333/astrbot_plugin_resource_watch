@@ -189,6 +189,8 @@ jobs:
           打标签 v${requested}、打包并发布 GitHub Release。
 
           文档: 同步 metadata.yaml 与 main.py 的版本号。
+
+          Co-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
           MSG
                 if git push --quiet origin "HEAD:refs/heads/$branch"; then
                   pushed=true
