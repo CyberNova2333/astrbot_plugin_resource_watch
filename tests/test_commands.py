@@ -60,6 +60,14 @@ class CooldownTest(unittest.TestCase):
         g.mark("测", now=0)
         self.assertIsNone(g.refuse_reason("状态", session="群甲", is_admin=True, now=1))
 
+    def test_refund_releases_the_cooldown_mark_took(self):
+        """取锁超时退还冷却：mark 记在 "heavy" 键，refund 必须弹同一键。"""
+        g = gate(cooldown_seconds=60)
+        g.mark("配置", now=0)
+        self.assertIsNotNone(g.refuse_reason("配置", session="群甲", is_admin=True, now=5))
+        g.refund("配置")
+        self.assertIsNone(g.refuse_reason("配置", session="群甲", is_admin=True, now=5))
+
 
 class BuildTest(unittest.TestCase):
     def test_defaults_are_closed(self):

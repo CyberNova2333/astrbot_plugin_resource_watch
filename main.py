@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import math
 import os
 import re
@@ -38,7 +39,7 @@ CONFIG_FILE_ENV = "RESOURCE_WATCH_CONFIG"      # 本地配置文件路径（可�
 QQ_OFFICIAL_PLATFORMS = frozenset({"qq_official", "qq_official_webhook"})
 
 
-@register(PLUGIN_NAME, "Resource Monitor Contributors",
+@register(PLUGIN_NAME, "CyberNova2333",
           "资源分发线路监控：按客户端的判据探线路，把静默故障喊出来", "0.1.0")
 class ResourceWatch(Star):
     def __init__(self, context: Context, config=None):
@@ -126,8 +127,7 @@ class ResourceWatch(Star):
             try:
                 async with self._cycle_lock:
                     outcome = await self.monitor.run_cycle(now=now)
-                    self._queue_messages(outcome.messages)
-                    await asyncio.to_thread(self._persist)
+                    await self._queue_messages_async(outcome.messages)
                 # 派发与手动慢轮对称：手动轮持有 _slow_lock 时不登记 _slow_task，
                 # 这里必须同时看锁与任务，否则手动轮一释放就再跑一整轮慢周期。
                 idle = (self._slow_task is None or self._slow_task.done()) \
@@ -157,13 +157,13 @@ class ResourceWatch(Star):
         try:
             async with self._slow_lock:
                 outcome = await self.monitor.run_slow_cycle(disc)
-                self._queue_messages(outcome.messages)
+                await self._queue_messages_async(outcome.messages)
         except asyncio.CancelledError:
             raise
         except Exception as e:
             logger.exception("[线路监控] 慢周期异常：%s", e)
 
-    def _queue_messages(self, messages):
+    def _queue_messages(self, messages, *, persist: bool = True):
         """状态转换和待发通知一起落盘，手动检查与后台检查走同一出口。"""
         for message in messages:
             self._outbox.append({"text": str(message),
@@ -173,7 +173,13 @@ class ResourceWatch(Star):
                                  "submitted": [],
                                  "remaining": list(dict.fromkeys(self.cfg.notify.sessions)),
                                  "assigned": bool(self.cfg.notify.sessions)})
-        self._persist()
+        if persist:
+            self._persist()
+
+    async def _queue_messages_async(self, messages):
+        """后台轮专用：入队与落盘拆开，落盘走工作线程不卡事件循环。"""
+        self._queue_messages(messages, persist=False)
+        await self._persist_async()
         self._outbox_event.set()
 
     async def _delivery_loop(self):
@@ -203,7 +209,7 @@ class ResourceWatch(Star):
                     break
                 # 上一条发送期间探测仍在运行；后续通知必须按最新状态再检查。
                 if self._discard_stale(item):
-                    if not await asyncio.to_thread(self._persist):
+                    if not await self._persist_async():
                         return
                     continue
                 if not item["assigned"]:
@@ -213,7 +219,7 @@ class ResourceWatch(Star):
                     if self.monitor.state.is_muted():
                         return
                     if self._discard_stale(item):
-                        if not await asyncio.to_thread(self._persist):
+                        if not await self._persist_async():
                             return
                         break
                     if session in failed_sessions:
@@ -257,11 +263,11 @@ class ResourceWatch(Star):
                         item["remaining"].remove(session)
                     self._session_failures.pop(session, None)
                     self._session_failed_at.pop(session, None)
-                    if not await asyncio.to_thread(self._persist):
+                    if not await self._persist_async():
                         return
                 if not item["remaining"]:
                     self._outbox.remove(item)
-                    if not await asyncio.to_thread(self._persist):
+                    if not await self._persist_async():
                         return
 
     def _platform_meta(self, session):
@@ -357,17 +363,39 @@ class ResourceWatch(Star):
         assert self.cfg
         return self.cfg.state_path
 
-    def _persist(self):
-        # 原子写只有一份实现（watch/store.py）——两份会各自长歪，而差别只在
-        # 断电或磁盘满的时候现形。
+    def _payload_text(self):
+        """在事件循环线程完成一致快照与 JSON 编码。
+
+        快照要遍历运行期结构（rotation.seen / state.entries / outbox）——
+        这些结构只被事件循环线程改写；把整个 _persist 丢进工作线程会在
+        并发探测/入队时偶发 RuntimeError: dictionary changed size。
+        """
         if not self.monitor:
-            return False
+            return None
         data = self.monitor.snapshot()
         data["outbox"] = self._outbox
-        why = store.save_json(self._state_path(), data)
+        return json.dumps(data, ensure_ascii=False)
+
+    def _write_text(self, text):
+        # 原子写只有一份实现（watch/store.py）——两份会各自长歪，而差别只在
+        # 断电或磁盘满的时候现形。
+        why = store.save_text(self._state_path(), text)
         if why:
             logger.warning("[线路监控] 状态写入失败，通知暂存在内存等待重试：%s", why)
         return not why
+
+    def _persist(self):
+        text = self._payload_text()
+        if text is None:
+            return False
+        return self._write_text(text)
+
+    async def _persist_async(self):
+        """编码留事件循环线程，只有 fsync 阻塞交给工作线程。"""
+        text = self._payload_text()
+        if text is None:
+            return False
+        return await asyncio.to_thread(self._write_text, text)
 
     def _restore(self):
         if not self.monitor:

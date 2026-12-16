@@ -127,7 +127,7 @@ class Monitor:
             out.messages = self._notify(out.results, enabled_mirrors=0, now=now,
                                         entry_result=entry_result,
                                         extra_lines=extra.lines)
-            self.last_results = out.results
+            self._merge_results(out.results)
             return out
 
         mutations = probes.check_config_mutation(disc, self.last_good_snapshot)
@@ -155,7 +155,7 @@ class Monitor:
                 detail="线上配置里没有这条启用的线路", unknown=True))
             out.messages = self._notify(out.results, enabled_mirrors=len(self.last_mirror_names),
                                         now=now, entry_result=entry_result)
-            self.last_results = out.results
+            self._merge_results(out.results)
             return out
 
         per_mirror: Dict[str, Dict[str, FileEntry]] = {}
@@ -194,14 +194,22 @@ class Monitor:
                                     now=now, entry_result=entry_result)
         # 按 key 合并写（与慢轮同式）：快轮整体覆盖会把刚合入的版本 json/
         # 证书/整包结果从状态一览里挤掉，直到下一个慢周期才回来。
-        keys = {r.key for r in out.results}
-        self.last_results = [r for r in self.last_results if r.key not in keys] + out.results
+        self._merge_results(out.results)
         if slow:
             slow_out = await self.run_slow_cycle(disc, mirrors=mirrors, now=now,
                                                  allow_heavy=allow_heavy)
             out.results.extend(slow_out.results)
             out.messages.extend(slow_out.messages)
         return out
+
+    def _merge_results(self, results: Sequence[ProbeResult]):
+        """按 key 合并进 last_results：新结果替换同 key 旧行，其余保留。
+
+        快轮整体覆盖会把慢轮刚合入的版本 json/证书/整包行挤掉；入口挂掉等
+        早退路径同样要保留上一轮慢结果——那正是最需要看全貌的时刻。
+        """
+        keys = {r.key for r in results}
+        self.last_results = [r for r in self.last_results if r.key not in keys] + list(results)
 
     def _sync_targets(self, disc: Discovered):
         current = {m.name: m.base for m in disc.mirrors}
@@ -217,6 +225,11 @@ class Monitor:
                     del self.state.entries[key]
             # 只退休换址线路的覆盖：没换的线路照旧持有 7 天窗口里的已验块。
             self.rotation.retire_mirrors(retired)
+            # 退役线路的旧结果行不能永久滞留在状态一览里（含失败行统计）。
+            self.last_results = [
+                r for r in self.last_results
+                if (r.extra or {}).get("mirror") not in retired
+                and r.target.split("#", 1)[0] not in retired]
             for ledger in (self.last_versions, self.ticker.last):
                 for key in list(ledger):
                     if any(key.startswith(name + "|") for name in retired):
@@ -250,8 +263,7 @@ class Monitor:
         notify_now = time.time()
         messages = self._notify(results, enabled_mirrors=len(self.last_mirror_names),
                                 now=notify_now, entry_result=entry)
-        keys = {r.key for r in results}
-        self.last_results = [r for r in self.last_results if r.key not in keys] + results
+        self._merge_results(results)
         return CycleOutcome(results=results, messages=messages, config=disc)
 
     # ── 入口挂掉时的降级诊断 ────────────────────────────────
@@ -411,13 +423,11 @@ class Monitor:
                 self.ticker.mark(key, now)
             return [result]
 
-        jobs = [check_version(m, name) for m in mirrors for name in version_files]
         tls_targets = set()
         for mirror in mirrors:
             parsed = urlsplit(mirror.base)
             if parsed.scheme == "https" and parsed.hostname:
                 tls_targets.add((parsed.hostname, parsed.port or 443))
-        jobs.extend(check_tls(host, port) for host, port in sorted(tls_targets))
 
         async def guarded(job, probe_name, target):
             try:

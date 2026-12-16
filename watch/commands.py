@@ -50,8 +50,12 @@ class CommandGate:
         self._last: Dict[str, float] = {}
 
     def refund(self, action: str) -> None:
-        """取锁超时这类「没真正开跑」的场景退还冷却，别白吃一次间隔。"""
-        self._last.pop(action, None)
+        """取锁超时这类「没真正开跑」的场景退还冷却，别白吃一次间隔。
+
+        mark 只对 HEAVY 命令记账且键固定为 "heavy"——退还必须同口径。
+        """
+        if action in HEAVY:
+            self._last.pop("heavy", None)
 
     def refuse_reason(self, action: str, *, session: str, is_admin: bool,
                       now: Optional[float] = None) -> Optional[str]:

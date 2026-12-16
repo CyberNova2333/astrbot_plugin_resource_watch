@@ -173,7 +173,7 @@ class SourceShapeTest(unittest.TestCase):
     def test_webui_package_lines_reject_ambiguous_or_malformed_input(self):
         for value in (42, [42], ["hotfix.txt"], ["=hotfix.txt"], ["version.json="],
                      ["version.json=hotfix.txt", "version.json=package.zip"],
-                     {"version.json": 42}):
+                     {"version.json": 42}, {"version.json": ""}):
             with self.subTest(value=value), self.assertRaises(ConfigError):
                 from_mapping({"mirrors": ["https://a.example.test/"],
                               "version_files": ["version.json"], "packages": value})

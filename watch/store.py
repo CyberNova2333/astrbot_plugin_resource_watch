@@ -16,11 +16,12 @@ import tempfile
 from typing import Optional
 
 
-def save_json(path: str, data: dict) -> Optional[str]:
-    """尽力而为地写。成功返回 None，失败返回一句给日志看的话。
+def save_text(path: str, text: str) -> Optional[str]:
+    """把已经序列化好的状态文本原子落盘。成功返回 None，失败返回一句日志。
 
-    写不进去时让调用方保留内存状态并重试：这里还包含待发通知，不能当作已经
-    保存成功。探测继续运行，不因存储故障停掉整个监控（铁律 7）。
+    拆成「事件循环线程编码 + 工作线程写盘」两段：快照/编码必须与运行期
+    结构在同一线程完成（否则遍历 dict 时被事件循环并发修改会抛
+    RuntimeError），而 fsync 的阻塞时间才该交给工作线程。
     """
     tmp = None
     try:
@@ -30,13 +31,16 @@ def save_json(path: str, data: dict) -> Optional[str]:
         # 引到别处；mkstemp 不跟随已有路径，replace 仍是原子替换。
         fd, tmp = tempfile.mkstemp(prefix=".watch-state-", dir=directory)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False)
+            f.write(text)
             # 通知必须先记录再发送；仅关闭文件仍可能只写到操作系统缓存。
             f.flush()
             os.fsync(f.fileno())
+        # mkstemp 默认 0600：状态文件不含秘密，按旧实现的 umask 惯例回到 0644，
+        # 避免以不同用户重启时读不到状态。
+        os.chmod(tmp, 0o644)
         os.replace(tmp, path)      # 原子替换：中途挂掉也不会留半截文件
         return None
-    except (OSError, TypeError, ValueError) as e:
+    except OSError as e:
         return str(e)
     finally:
         if tmp is not None and os.path.exists(tmp):
@@ -44,6 +48,19 @@ def save_json(path: str, data: dict) -> Optional[str]:
                 os.unlink(tmp)
             except OSError:
                 pass
+
+
+def save_json(path: str, data: dict) -> Optional[str]:
+    """尽力而为地写。成功返回 None，失败返回一句给日志看的话。
+
+    写不进去时让调用方保留内存状态并重试：这里还包含待发通知，不能当作已经
+    保存成功。探测继续运行，不因存储故障停掉整个监控（铁律 7）。
+    """
+    try:
+        text = json.dumps(data, ensure_ascii=False)
+    except (TypeError, ValueError) as e:
+        return str(e)
+    return save_text(path, text)
 
 
 def load_json(path: str) -> Optional[dict]:

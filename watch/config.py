@@ -223,7 +223,16 @@ def _packages_from_lines(value) -> dict:
     if isinstance(value, dict):
         if any(not isinstance(k, str) or not isinstance(v, str) for k, v in value.items()):
             raise ConfigError("packages 的键和值必须是字符串")
-        return {k.strip(): v.strip() for k, v in value.items() if k.strip()}
+        mapping: Dict[str, str] = {}
+        for k, v in value.items():
+            k, v = k.strip(), v.strip()
+            if not k:
+                continue
+            if not v:
+                # 行格式拒绝空包名，映射写法同样拒绝——统一契约不留角落。
+                raise ConfigError("packages 里 %s 的包名为空" % k)
+            mapping[k] = v
+        return mapping
     if not isinstance(value, list) or any(not isinstance(x, str) for x in value):
         raise ConfigError("packages 必须是「版本文件=包名」行数组或字符串映射")
     mapping: Dict[str, str] = {}

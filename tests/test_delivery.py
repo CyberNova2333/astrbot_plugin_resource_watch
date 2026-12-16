@@ -96,7 +96,7 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_storage_failure_defers_sending_without_dropping_queue(self):
         self.plugin._queue_messages(["待发"])
-        with patch.object(glue.store, "save_json", return_value="磁盘不可写"):
+        with patch.object(glue.store, "save_text", return_value="磁盘不可写"):
             await self.plugin._flush_outbox()
         self.context.send_message.assert_not_awaited()
         self.assertEqual(len(self.plugin._outbox), 1)
