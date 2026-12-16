@@ -44,6 +44,27 @@ class GroupTest(unittest.TestCase):
         self.assertNotIn("@全体成员", p0)
         self.assertNotIn("@全体成员", p1)
 
+    def test_escalated_refire_does_not_mention_all_again(self):
+        """P2→P0 的升级重报 kind 仍是 fire，但不属于首次报——不再 @ 全体。"""
+        from watch.state import AlertState
+        st = AlertState(fire_after=1, window=1, recover_after=1)
+        p2 = ProbeResult(False, "证书有效期", "a.example.test", "14 天内到期", severity=Severity.P2)
+        first = st.ingest([p2], now=1000)
+        self.assertEqual(len(first), 1)
+        self.assertFalse(first[0].escalated)
+        self.assertFalse(render.render_group(first, enabled_mirrors=2, at_all=True).at_all)
+        p0 = ProbeResult(False, "证书有效期", "a.example.test", "2 天内到期", severity=Severity.P0)
+        escalated = st.ingest([p0], now=1100)
+        self.assertEqual(len(escalated), 1)
+        self.assertEqual(escalated[0].kind, "fire")
+        self.assertTrue(escalated[0].escalated)
+        self.assertFalse(render.render_group(escalated, enabled_mirrors=2, at_all=True).at_all)
+        fresh_p0 = st.ingest([ProbeResult(False, "证书有效期", "b.example.test",
+                                          "2 天内到期", severity=Severity.P0)], now=1200)
+        self.assertEqual(fresh_p0[0].kind, "fire")
+        self.assertFalse(fresh_p0[0].escalated)
+        self.assertTrue(render.render_group(fresh_p0, enabled_mirrors=2, at_all=True).at_all)
+
     def test_columns_line_up_with_cjk_names(self):
         """中日韩字符占两格。按 len() 对齐的表格在手机上会歪，而告警最常见的
         阅读场景就是手机。"""

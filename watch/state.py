@@ -68,6 +68,7 @@ class Notification:
     result: ProbeResult
     since: float = 0.0           # 首次失败时刻（fire/remind 用）
     duration_seconds: float = 0.0
+    escalated: bool = False      # 级别升级触发的重报（kind 仍为 fire，但不该 @全体）
 
 
 class AlertState:
@@ -218,7 +219,7 @@ class AlertState:
             entry.notified_severity = r.severity.value
             entry.last_notified_at = now
             return Notification(kind, r.severity, r, entry.first_failed_at,
-                                now - entry.first_failed_at)
+                                now - entry.first_failed_at, escalated=escalated)
 
         entry.successes += 1
         if entry.status == FIRING and entry.successes >= self.recover_after:

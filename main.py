@@ -357,6 +357,7 @@ class ResourceWatch(Star):
             previous = list(item["remaining"])
             item["remaining"].remove(viewer[0])
             emptied = not item["remaining"]
+            position = self._outbox.index(item) if emptied else -1
             if emptied:
                 # 先移除再落盘：否则最后一条确认后磁盘里仍留一个空
                 # remaining 的 outbox 条目（静音/重启期间会一直残留）。
@@ -364,7 +365,8 @@ class ResourceWatch(Star):
             if not self._persist():
                 item["remaining"] = previous
                 if emptied:
-                    self._outbox.append(item)
+                    # 按原位置插回，别改变「最早一条」与投递顺序。
+                    self._outbox.insert(position, item)
                 self._shown_notifications[viewer] = item
                 return "状态保存失败，通知尚未确认，请稍后重试。"
             return "已确认本会话的这条通知。可用 /线路 通知 继续查看。"

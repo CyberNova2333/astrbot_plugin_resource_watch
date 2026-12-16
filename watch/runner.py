@@ -478,8 +478,10 @@ class Monitor:
                                             probes.PROBE_VERSION,
                                             "%s#%s" % (m.name, name)))
         for host, port in sorted(tls_targets):
+            label = (host if port == 443 else "%s:%d" % (
+                "[%s]" % host if ":" in host else host, port))
             guarded_jobs.append(guarded(check_tls(host, port),
-                                        probes.PROBE_TLS, "%s:%d" % (host, port)))
+                                        probes.PROBE_TLS, label))
         for found in await asyncio.gather(*guarded_jobs):
             out.extend(found)
         return out
