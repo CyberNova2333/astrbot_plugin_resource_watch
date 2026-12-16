@@ -131,6 +131,28 @@ class MonitorRegressions(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(monitor.hot_failures)
         self.assertEqual(len([c for c in monitor.client.calls if c[0] == "digest"]), 8)
 
+    async def test_persistently_bad_package_retries_back_off(self):
+        """头两次坏包确认走快周期（恢复语义依赖它），之后指数退避不再每轮全量下。"""
+        monitor = Monitor(cfg(alert={"fire_after_failures": 2, "fire_window": 3}), healthy_client())
+        data = copy.deepcopy(ONLINE_CONFIG)
+        data["watch"] = {"version_files": ["version_a.json"],
+                         "packages": {"version_a.json": "hot.zip"}}
+        monitor.client.json(ENTRY_URL, data)
+        for base in (A, B):
+            monitor.client.json(base + "version_a.json",
+                                {"version": 7, "size": 16, "md5": "a" * 32})
+            monitor.client.digest_result(base + "hot.zip", b"bad")
+        digests = lambda: len([c for c in monitor.client.calls if c[0] == "digest"])
+        await monitor.run_cycle(slow=True, now=1000)     # 失败 #1
+        await monitor.run_cycle(slow=True, now=1300)     # 失败 #2（基准节奏）
+        await monitor.run_cycle(slow=True, now=1600)     # 失败 #3（基准节奏）
+        self.assertEqual(digests(), 6)
+        await monitor.run_cycle(slow=True, now=1900)     # 退避 600s：本轮不重试
+        self.assertEqual(digests(), 6)
+        await monitor.run_cycle(slow=True, now=2200)     # 600s 到点：失败 #4
+        self.assertEqual(digests(), 8)
+        self.assertGreaterEqual(monitor.hot_retries["线路甲|hot.zip"], 4)
+
     async def test_malformed_persisted_fields_do_not_prevent_cycle(self):
         monitor = Monitor(cfg(), healthy_client())
         monitor.restore({"muted_until": "bad", "rotation": {"seen": {"x": []}},

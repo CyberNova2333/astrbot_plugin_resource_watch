@@ -32,12 +32,24 @@ from urllib.parse import urlsplit
 from . import probes, render, sources
 from .config import LocalConfig
 from .http import HttpClient
-from .models import FileEntry, Mirror, ProbeResult, manifest_fingerprint
+from .models import FileEntry, Mirror, ProbeResult, Severity, manifest_fingerprint
 from .scheduler import CoverageReport, HotPackagePolicy, Rotation, Ticker
 from .sources import Discovered, PROBE_SOURCE, Source
 from .state import AlertState
 
 NOTE_CLIENT_VERSION = "client_version"
+
+
+def _mirror_crash_result(mirror: Mirror, exc: Exception) -> ProbeResult:
+    """某条线路的探针抛出未归类异常时，按该线路一条 P1 失败折算。
+
+    gather 不隔离的话，一条线路的意外异常会连带其余线路本轮已完成的
+    结果一起作废——「fail-open 记日志继续」在这层就变成「整轮丢弃」了。
+    """
+    return ProbeResult(
+        ok=False, probe=probes.PROBE_MANIFEST, target=mirror.name,
+        detail="探针内部异常：%r" % exc,
+        severity=Severity.P1, extra={"mirror": mirror.name})
 
 
 @dataclass
@@ -83,6 +95,8 @@ class Monitor:
         self.last_discovered: Optional[Discovered] = None
         self.last_entry_result: Optional[ProbeResult] = None
         self.hot_failures: Dict[str, float] = {}
+        # 坏包连续确认次数：驱动失败重试的指数退避（只存内存，重启即重新退避）。
+        self.hot_retries: Dict[str, int] = {}
         self.all_down_probes = set()
         self.mirror_targets: Dict[str, str] = {}
 
@@ -149,7 +163,13 @@ class Monitor:
 
         async def fetch_manifest(mirror):
             async with manifest_slots:
-                result, entries = await probes.probe_manifest(self.client, mirror)
+                try:
+                    result, entries = await probes.probe_manifest(self.client, mirror)
+                except Exception as e:            # noqa: BLE001
+                    # 单条线路的意外异常不该废掉其余线路本轮已拿到的全部清单
+                    # 结果——按该线路一条失败折算，其余照常进一致性比对。
+                    result = _mirror_crash_result(mirror, e)
+                    entries = {}
                 return mirror, result, entries
 
         for mirror, result, entries in await asyncio.gather(*(fetch_manifest(m) for m in mirrors)):
@@ -172,7 +192,10 @@ class Monitor:
 
         out.messages = self._notify(out.results, enabled_mirrors=len(disc.enabled_mirrors),
                                     now=now, entry_result=entry_result)
-        self.last_results = out.results
+        # 按 key 合并写（与慢轮同式）：快轮整体覆盖会把刚合入的版本 json/
+        # 证书/整包结果从状态一览里挤掉，直到下一个慢周期才回来。
+        keys = {r.key for r in out.results}
+        self.last_results = [r for r in self.last_results if r.key not in keys] + out.results
         if slow:
             slow_out = await self.run_slow_cycle(disc, mirrors=mirrors, now=now,
                                                  allow_heavy=allow_heavy)
@@ -192,7 +215,8 @@ class Monitor:
                 mirror = extra.get("mirror") if isinstance(extra, dict) else None
                 if isinstance(mirror, str) and mirror in retired:
                     del self.state.entries[key]
-            self.rotation = Rotation()
+            # 只退休换址线路的覆盖：没换的线路照旧持有 7 天窗口里的已验块。
+            self.rotation.retire_mirrors(retired)
             for ledger in (self.last_versions, self.ticker.last):
                 for key in list(ledger):
                     if any(key.startswith(name + "|") for name in retired):
@@ -203,6 +227,8 @@ class Monitor:
         self.hot_failures = {key: value for key, value in self.hot_failures.items()
                              if key in valid_packages
                              and not any(key.startswith(name + "|") for name in retired)}
+        self.hot_retries = {key: value for key, value in self.hot_retries.items()
+                            if key in self.hot_failures}
         self.mirror_targets = current
 
     async def run_slow_cycle(self, disc: Discovered, *, mirrors=None,
@@ -219,8 +245,11 @@ class Monitor:
                        for r in results]
         entry = self.last_entry_result or ProbeResult(
             ok=True, probe=PROBE_SOURCE, target="配置源", detail="配置源未判定", unknown=True)
+        # 整包核对可能一跑几十分钟：窗口推进/持续时长一律用**进状态机那一刻**
+        # 的时钟，别让长 digest 把恢复与提醒的判断推迟一整个下载时长。
+        notify_now = time.time()
         messages = self._notify(results, enabled_mirrors=len(self.last_mirror_names),
-                                now=now, entry_result=entry)
+                                now=notify_now, entry_result=entry)
         keys = {r.key for r in results}
         self.last_results = [r for r in self.last_results if r.key not in keys] + results
         return CycleOutcome(results=results, messages=messages, config=disc)
@@ -335,7 +364,15 @@ class Monitor:
                 key = "%s|%s" % (mirror.name, package)
                 last_failure = self.hot_failures.get(key)
                 if last_failure is not None:
-                    if now - last_failure < self.cfg.schedule.interval_fast_seconds:
+                    # 「坏包确认走短间隔」保留头两次基准节奏的重试（恢复确认
+                    # 依赖它）；此后按指数退避封顶慢周期。失败重试没有这条退避，
+                    # 一条缓存了坏包的线路会把每个快周期变成一次全量整包下载，
+                    # 直到人工修复或版本变更。
+                    retries = self.hot_retries.get(key, 1)
+                    gate = min(self.cfg.schedule.interval_slow_seconds,
+                               self.cfg.schedule.interval_fast_seconds
+                               * (1 << max(0, retries - 2)))
+                    if now - last_failure < gate:
                         return found
                 elif not self.hot_policy.should_check(key, meta.version, self.ticker,
                                                        self.last_versions, now):
@@ -350,14 +387,19 @@ class Monitor:
                     recovering = (self.state.is_firing(checked.key) and entry is not None
                                   and entry.successes + 1 < self.state.recover_after)
                     if recovering:
+                        # 恢复确认回到基准节奏：内容已经变好，别让失败退避拖慢
+                        # 「还坏着吗」的最后一两跳确认。
                         self.hot_failures[key] = now
+                        self.hot_retries[key] = 1
                     else:
                         self.ticker.mark(key, now)
                         self.last_versions[key] = meta.version
                         self.hot_failures.pop(key, None)
+                        self.hot_retries.pop(key, None)
                 else:
                     # 失败确认走短间隔，不能被成功检查的六小时间隔吞掉。
                     self.hot_failures[key] = now
+                    self.hot_retries[key] = self.hot_retries.get(key, 0) + 1
                 return found
 
         async def check_tls(host, port):
@@ -376,7 +418,27 @@ class Monitor:
             if parsed.scheme == "https" and parsed.hostname:
                 tls_targets.add((parsed.hostname, parsed.port or 443))
         jobs.extend(check_tls(host, port) for host, port in sorted(tls_targets))
-        for found in await asyncio.gather(*jobs):
+
+        async def guarded(job, probe_name, target):
+            try:
+                return await job
+            except Exception as e:            # noqa: BLE001
+                # 与清单 gather 同理：一条慢探针的意外异常按该目标一条失败
+                # 折算，其余目标本轮的结果照常进入状态机。
+                return [ProbeResult(ok=False, probe=probe_name, target=target,
+                                    detail="探针内部异常：%r" % e,
+                                    severity=Severity.P1)]
+
+        guarded_jobs = []
+        for m in mirrors:
+            for name in version_files:
+                guarded_jobs.append(guarded(check_version(m, name),
+                                            probes.PROBE_VERSION,
+                                            "%s#%s" % (m.name, name)))
+        for host, port in sorted(tls_targets):
+            guarded_jobs.append(guarded(check_tls(host, port),
+                                        probes.PROBE_TLS, "%s:%d" % (host, port)))
+        for found in await asyncio.gather(*guarded_jobs):
             out.extend(found)
         return out
 

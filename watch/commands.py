@@ -49,6 +49,10 @@ class CommandGate:
         self.policy = policy
         self._last: Dict[str, float] = {}
 
+    def refund(self, action: str) -> None:
+        """取锁超时这类「没真正开跑」的场景退还冷却，别白吃一次间隔。"""
+        self._last.pop(action, None)
+
     def refuse_reason(self, action: str, *, session: str, is_admin: bool,
                       now: Optional[float] = None) -> Optional[str]:
         """放行返回 None，否则返回一句**给发命令的人看**的拒绝理由。

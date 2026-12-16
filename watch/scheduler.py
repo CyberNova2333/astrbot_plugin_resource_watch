@@ -110,6 +110,23 @@ class Rotation:
                 del self.seen[token]
         self.signatures = current
 
+    def retire_mirrors(self, retired) -> int:
+        """同名线路换址：只清它自己的覆盖记录，别把其余线路的 7 天覆盖清零。
+
+        整体重置会把「5 条线里换了 1 条」变成全部从 0% 重新开始——覆盖骤降
+        让窗口统计在一周内说不出话。游标不用动：解析失败时轮转自然回到起点。
+        """
+        before = len(self.seen)
+        for token in list(self.seen):
+            try:
+                identity = json.loads(token)
+            except (ValueError, TypeError):
+                continue
+            if (isinstance(identity, list) and identity
+                    and isinstance(identity[0], str) and identity[0] in retired):
+                del self.seen[token]
+        return before - len(self.seen)
+
     def plan(self, entries: Dict[str, FileEntry], count: int
              ) -> List[Tuple[FileEntry, int]]:
         """接着上次的位置往下取 count 块（绕回开头）。清单为空时返回空。"""

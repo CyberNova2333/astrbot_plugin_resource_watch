@@ -55,6 +55,9 @@ class ResourceWatch(Star):
         self._delivery_lock = asyncio.Lock()
         # QQ 的框架返回值只表示调用完成，不能据此丢掉告警；由查看者明确确认。
         self._shown_notifications = {}
+        # 投递失败的每会话退避状态（只存内存）：连续失败次数 + 最近一次失败时刻。
+        self._session_failures = {}
+        self._session_failed_at = {}
         self._stop = asyncio.Event()
         self.gate: Optional[commands.CommandGate] = None
         # 一次只跑一轮。没有这把锁的话，群里一条命令就能和后台循环**并发**跑：
@@ -71,13 +74,22 @@ class ResourceWatch(Star):
             # 监控比没有监控更危险。
             logger.error("[线路监控] 配置不可用，插件不会开始探测：%s", e)
             return
+        # 同一实例若被框架先 terminate 再 initialize（热重载的一种路径），
+        # 停止位必须重建，否则两个循环首轮即退、日志却照报「已启动」。
+        self._stop = asyncio.Event()
+        self._outbox_event = asyncio.Event()
         self.client = AiohttpClient(
             user_agent=self.cfg.runtime.user_agent,
             timeout_seconds=self.cfg.runtime.http_timeout_seconds,
             max_body_bytes=self.cfg.runtime.max_body_bytes)
         self.monitor = Monitor(self.cfg, self.client)
         self.gate = commands.build(self.cfg.notify.sessions, self.cfg.command)
-        self._restore()
+        try:
+            self._restore()
+        except Exception as e:                            # noqa: BLE001
+            # 恢复层自己出错按「全新状态」继续并留一条日志：状态丢了最多重报
+            # 一次，监控起不来才是真故障（铁律 7）。
+            logger.exception("[线路监控] 状态恢复失败，按全新状态继续：%s", e)
         self._task = asyncio.create_task(self._loop(), name="resource-watch")
         self._delivery_task = asyncio.create_task(self._delivery_loop(), name="resource-watch-notify")
         logger.info("[线路监控] 已启动，快周期 %ds / 慢周期 %ds",
@@ -90,6 +102,15 @@ class ResourceWatch(Star):
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
+        # 命令触发的轮次跑在框架自己的任务里，cancel 不到它：给在途轮次一段
+        # 有界的收尾时间，别让会话关了它还在拿已关闭的会话探测、事后又写盘。
+        # 只等锁空闲、不去抢锁——抢了再放，等在 acquire 上的命令轮照样会跑。
+        deadline = time.monotonic() + 15.0
+        for lock in (self._cycle_lock, self._slow_lock):
+            while lock.locked() and time.monotonic() < deadline:
+                await asyncio.sleep(0.2)
+        if self._cycle_lock.locked() or self._slow_lock.locked():
+            logger.warning("[线路监控] 停机时仍有探测轮在跑，状态以最近一次落盘为准")
         self._persist()
         if self.client:
             await self.client.close()
@@ -99,13 +120,18 @@ class ResourceWatch(Star):
         assert self.cfg and self.monitor
         last_slow = 0.0
         while not self._stop.is_set():
-            now = time.time()
+            round_start = time.time()
+            now = round_start
             slow = now - last_slow >= self.cfg.schedule.interval_slow_seconds
             try:
                 async with self._cycle_lock:
                     outcome = await self.monitor.run_cycle(now=now)
                     self._queue_messages(outcome.messages)
-                idle = self._slow_task is None or self._slow_task.done()
+                    await asyncio.to_thread(self._persist)
+                # 派发与手动慢轮对称：手动轮持有 _slow_lock 时不登记 _slow_task，
+                # 这里必须同时看锁与任务，否则手动轮一释放就再跑一整轮慢周期。
+                idle = (self._slow_task is None or self._slow_task.done()) \
+                    and not self._slow_lock.locked()
                 # 坏包确认每个快周期可重试；成功后的常规检查仍走慢周期。
                 if idle and outcome.config and (slow or self.monitor.hot_failures):
                     self._slow_task = asyncio.create_task(
@@ -118,9 +144,12 @@ class ResourceWatch(Star):
                 # 调度器自己出错一律放行并记一条（铁律 7）：让整轮探测失败的
                 # bug，不该顺带把插件也弄停。
                 logger.exception("[线路监控] 本轮异常，跳过：%s", e)
+            # 按目标时刻等下一轮，而不是「整轮跑完再睡一个整周期」：慢出口、
+            # 坏包重试把一轮拖长几分钟时，实际节律不该被等比拉长。
             try:
                 await asyncio.wait_for(self._stop.wait(),
-                                       self.cfg.schedule.interval_fast_seconds)
+                                       max(0.0, self.cfg.schedule.interval_fast_seconds
+                                           - (time.time() - round_start)))
             except asyncio.TimeoutError:
                 pass
 
@@ -174,7 +203,7 @@ class ResourceWatch(Star):
                     break
                 # 上一条发送期间探测仍在运行；后续通知必须按最新状态再检查。
                 if self._discard_stale(item):
-                    if not self._persist():
+                    if not await asyncio.to_thread(self._persist):
                         return
                     continue
                 if not item["assigned"]:
@@ -184,11 +213,19 @@ class ResourceWatch(Star):
                     if self.monitor.state.is_muted():
                         return
                     if self._discard_stale(item):
-                        if not self._persist():
+                        if not await asyncio.to_thread(self._persist):
                             return
                         break
                     if session in failed_sessions:
                         continue
+                    # 长期连不上的会话按指数退避：首次失败照旧走投递循环的
+                    # 基础节奏（30s 一跳，重启后的适配器就绪就赶得上）；连续
+                    # 失败才逐级拉长，封顶 1 小时，免得刷日志又骚扰平台适配器。
+                    failures = self._session_failures.get(session, 0)
+                    if failures >= 2:
+                        wait = min(3600.0, 30.0 * (1 << min(failures - 1, 7)))
+                        if time.time() - self._session_failed_at.get(session, 0.0) < wait:
+                            continue
                     try:
                         meta = self._platform_meta(session)
                         if meta is None:
@@ -209,6 +246,8 @@ class ResourceWatch(Star):
                             raise RuntimeError("平台未确认发送成功")
                     except Exception as e:
                         failed_sessions.add(session)
+                        self._session_failures[session] = self._session_failures.get(session, 0) + 1
+                        self._session_failed_at[session] = time.time()
                         logger.error("[线路监控] 通知发送失败，已保留重试：%s", e)
                         continue
                     if official:
@@ -216,11 +255,13 @@ class ResourceWatch(Star):
                         item["submitted"].append(session)
                     else:
                         item["remaining"].remove(session)
-                    if not self._persist():
+                    self._session_failures.pop(session, None)
+                    self._session_failed_at.pop(session, None)
+                    if not await asyncio.to_thread(self._persist):
                         return
                 if not item["remaining"]:
                     self._outbox.remove(item)
-                    if not self._persist():
+                    if not await asyncio.to_thread(self._persist):
                         return
 
     def _platform_meta(self, session):
@@ -397,11 +438,22 @@ class ResourceWatch(Star):
                 return
             self.gate.mark(sub)
             yield _reply(event, "在测「%s」，一轮下来要几十秒……" % render.safe(name))
-            async with self._cycle_lock:
+            # 检查与取锁之间隔着一次回复的挂起窗口：后台轮可能恰好在这时
+            # 抢到锁。有界等待而不是无限排队——用户已看到「在测」，静默挂
+            # 几分钟比一句「稍后再来」糟糕得多；超时退还冷却。
+            try:
+                await asyncio.wait_for(self._cycle_lock.acquire(), 10.0)
+            except asyncio.TimeoutError:
+                self.gate.refund(sub)
+                yield _reply(event, "后台这轮跑得太久还没让位，稍后再来一次。")
+                return
+            try:
                 # allow_heavy=False：命令触发的轮次不下整包（几百 MB）。
                 outcome = await self.monitor.run_cycle(
                     only_mirror=name, allow_heavy=False)
                 self._queue_messages(outcome.messages)
+            finally:
+                self._cycle_lock.release()
             if (outcome.config and not self._slow_lock.locked()
                     and (self._slow_task is None or self._slow_task.done())):
                 async with self._slow_lock:
@@ -416,9 +468,17 @@ class ResourceWatch(Star):
                 yield _reply(event, "正在跑一轮，稍等。")
                 return
             self.gate.mark(sub)
-            async with self._cycle_lock:
+            try:
+                await asyncio.wait_for(self._cycle_lock.acquire(), 10.0)
+            except asyncio.TimeoutError:
+                self.gate.refund(sub)
+                yield _reply(event, "后台这轮跑得太久还没让位，稍后再来一次。")
+                return
+            try:
                 outcome = await self.monitor.run_cycle(allow_heavy=False)
                 self._queue_messages(outcome.messages)
+            finally:
+                self._cycle_lock.release()
             if outcome.config is None:
                 yield _reply(event, "拉不到配置源：%s"
                                          % render.safe(outcome.results[0].detail, 300))
