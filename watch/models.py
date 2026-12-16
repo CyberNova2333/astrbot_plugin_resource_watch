@@ -85,10 +85,7 @@ class Mirror:
         base 的公网地址上，但入口数据同样不该指挥我们发什么。非法名字
         抛 ValueError，由探针层折算成该线路的一条失败。
         """
-        if (not isinstance(file_name, str) or not file_name
-                or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in file_name)
-                or ".." in file_name.replace("\\", "/").split("/")
-                or any(ch in file_name for ch in "?#\\")):
+        if not is_safe_file_name(file_name):
             raise ValueError("文件名不是安全的单一路径段：%r" % (file_name,))
         base = self.base if self.base.endswith("/") else self.base + "/"
         return base + file_name.lstrip("/")
@@ -103,6 +100,19 @@ MAX_PACKAGE_BYTES = 8 * (1 << 30)
 # 单条目块数上限：块数本被响应体长间接锚住，但 max_body_bytes 可被调大到
 # 64 MiB——百万级块会让轮转/覆盖率每轮做百万元组运算。超出按坏条目跳过。
 MAX_CHUNKS_PER_ENTRY = 65536
+
+
+def is_safe_file_name(file_name) -> bool:
+    """文件名是否安全的单一路径段。
+
+    名字来自远端清单 / 版本声明 / 包名映射：含 `..`、`?`、`#`、反斜杠或
+    控制字符会把请求改写成镜像主机上的任意路径或带查询串。清单解析用它
+    把坏条目送进 `skipped`（响亮报坏），`Mirror.url_for` 用它拒绝拼接。
+    """
+    return (isinstance(file_name, str) and bool(file_name)
+            and not any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in file_name)
+            and ".." not in file_name.replace("\\", "/").split("/")
+            and not any(ch in file_name for ch in "?#\\"))
 
 
 @dataclass(frozen=True)
@@ -137,6 +147,10 @@ class FileEntry:
                 or isinstance(self.chunk_size, bool) or not isinstance(self.chunk_size, int)
                 or not 0 < self.size <= MAX_METADATA_INTEGER
                 or not 0 < self.chunk_size <= MAX_METADATA_INTEGER or not self.chunks):
+            return False
+        # 必填的单个路径段：非法名字按坏条目跳过（parse_manifest 会响亮报出），
+        # 否则它会一路逃到探针层把整轮巡检带崩、游标卡死在同一块上。
+        if not is_safe_file_name(self.name):
             return False
         if self.count > MAX_CHUNKS_PER_ENTRY:
             return False

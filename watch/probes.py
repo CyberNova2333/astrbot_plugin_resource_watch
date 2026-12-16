@@ -273,9 +273,9 @@ async def probe_chunk(client: HttpClient, mirror: Mirror, entry: FileEntry,
             mirror, ok=True, probe=PROBE_CHUNK, target=target,
             detail="清单块大小超过本地内存安全上限，本轮不下载该块", unknown=True,
             suppress_key=manifest_key(mirror))]
-    url = mirror.url_for(entry.name)
     t0 = time.monotonic()
     try:
+        url = mirror.url_for(entry.name)
         resp = await client.fetch(url, headers={"Range": "bytes=%d-%d" % (start, end)},
                                   max_bytes=expect_len + 1024)
     except (HttpError, ValueError) as e:

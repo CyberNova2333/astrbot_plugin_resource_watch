@@ -7,7 +7,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, patch
 
-from tests.test_runner import A, B, ENTRY_URL, ONLINE_CONFIG, cfg, healthy_client
+from tests.test_runner import A, B, CHUNK, ENTRY_URL, ONLINE_CONFIG, cfg, healthy_client
 from tests.fakes import FakeClient, manifest_for
 from watch.discovery import parse_manifest
 from watch.models import ProbeResult
@@ -202,3 +202,40 @@ class MonitorRegressions(unittest.IsolatedAsyncioTestCase):
         self.assertFalse([e for e in monitor.state.firing()
                           if (e.result or {}).get("extra", {}).get("mirror") == "线路甲"])
         self.assertEqual(monitor.rotation.seen, {})
+
+    async def test_retired_target_only_drops_its_own_coverage(self):
+        """换址只退休自己的覆盖记录：未换址线路的 7 天覆盖不得被整体清零。"""
+        monitor = Monitor(cfg(), healthy_client())
+        monitor._sync_targets(Discovered.from_snapshot(ONLINE_CONFIG))
+        old_token = monitor.rotation.token("f.bin", 0, mirror="线路甲")
+        keep_token = monitor.rotation.token("f.bin", 0, mirror="线路乙")
+        monitor.rotation.seen[old_token] = 1000.0
+        monitor.rotation.seen[keep_token] = 1000.0
+        changed = copy.deepcopy(ONLINE_CONFIG)
+        changed["mirrors"][0]["base"] = "https://replacement.example.test/"
+        monitor._sync_targets(Discovered.from_snapshot(changed))
+        self.assertIn(keep_token, monitor.rotation.seen)
+        self.assertNotIn(old_token, monitor.rotation.seen)
+
+    async def test_hostile_manifest_entry_name_is_skipped_not_fatal(self):
+        """清单键里的 ?/#/.. 不能把整轮巡检带崩、把游标钉死在同一块上。
+
+        回归：url_for 的校验曾只在探针 try 块外抛出——一个敌意（或 Windows
+        风格 `dir\\x`）条目名会让 run_cycle 每轮抛异常、告警全盲。
+        """
+        monitor = Monitor(cfg(), healthy_client())
+        raw = {}
+        raw.update(manifest_for("pack.zip", [CHUNK]))
+        raw.update(manifest_for("evil?x=1", [CHUNK]))
+        raw.update(manifest_for("..\\up.bin", [CHUNK]))
+        for base in (A, B):
+            monitor.client.json(base + "manifest.json", raw)
+        outcome = await monitor.run_cycle(now=1000)
+        # 坏条目被响亮报出（清单探针带 skipped），其余条目照常探测。
+        manifest_results = [r for r in outcome.results if r.probe == "清单可达性"]
+        self.assertTrue(manifest_results)
+        self.assertTrue(all("坏条目被跳过" in r.detail for r in manifest_results),
+                        [r.detail for r in manifest_results])
+        self.assertTrue(monitor.last_results, "整轮结果不能因一个坏条目全部作废")
+        healthy = [r for r in outcome.results if r.probe == "块内容校验"]
+        self.assertTrue(healthy, "合法条目仍应进入块校验")
