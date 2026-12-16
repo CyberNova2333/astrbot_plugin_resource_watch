@@ -18,6 +18,16 @@ help: |
 
   配置只需要一个入口地址（entry_url），线路表 / 文件清单 / 阈值全部运行时从
   线上配置现取——插件里不留第二份，抄一份就会漂移。
-version: 0.1.0
+version: "0.1.0"
 author: Resource Monitor Contributors
-repo: ""
+repo: https://github.com/CyberNova2333/astrbot-resource-monitor
+display_name: 资源分发线路监控
+short_desc: 按客户端判据巡检资源镜像线路，把「HTTP 200 但装不上」的静默故障喊出来。
+category: utility
+tags:
+  - 资源监控
+  - 可用性
+  - 告警
+  - 下载线路
+social_link: https://github.com/CyberNova2333
+astrbot_version: ">=3.5"
