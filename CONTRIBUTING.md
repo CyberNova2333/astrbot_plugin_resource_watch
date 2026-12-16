@@ -92,20 +92,25 @@ push 到 main / 例外分支、pull_request
       ├── 判据层测试  unittest（离线，另跑安装 aiohttp 的连接层回归）
       └── 语法        compileall
 
-发版：push 语义化标签 v*（如 v1.0.0），或在 main 上手动触发
+发版：push 语义化标签 v*（如 v1.0.0），或在分支（main）上手动触发并输入任意
+      合法语义化版本号
  └── release.yml
-      ├── 版本核对    metadata.yaml 的 version 与 main.py @register 一致
-      ├── 发布前检查  地址守卫 / 测试 / 语法
-      ├── 打包        git archive 生成 zip（≤16MB，校验必备文件与许可原文）
-      └── 发布 Release 创建/更新 GitHub Release 并附 zip 与 SHA256SUMS.txt
+      ├── 版本解析与仓库同步  手动输入与 metadata.yaml/main.py 不一致时，以
+      │                        github-actions[bot] 提交版本同步并推回当前分支
+      ├── 发布前检查          地址守卫 / 离线测试 / 语法
+      ├── 打包                git archive 生成 zip（≤16MB，校验必备文件、许可原文与包内版本）
+      └── 发布 Release        创建标签 v<version>，创建/更新 GitHub Release 并附 zip 与 SHA256SUMS.txt
 ```
 
 - 常规检查（`main-checks.yml`）只做**检查**，不发布、不部署、不改仓库内容；
 - 发版统一走 `release.yml`：插件市场（官方源与社区源）会扫描 GitHub Release
-  作为版本来源，因此版本号唯一信源是 `metadata.yaml` 的 `version`（发布前须
-  同步 `main.py` 的 `@register` 版本参数）；手动触发默认演练（`dry_run=true`），
-  只校验与打包、不创建 Release；标签已存在且指向其它提交时拒绝发布，不覆盖
-  已发布版本号；
+  作为版本来源。手动触发时可输入任意合法语义化版本（`1.0.1` / `v1.0.1`，
+  支持预发布后缀）；若仓库内 `metadata.yaml` 的 `version` 或 `main.py`
+  `@register` 版本参数与输入不一致，工作流会以 `github-actions[bot]` 账号提交
+  「版本号同步」并推回当前分支，再以该提交打包、打标签、发布 Release（这是
+  用户明确要求的发版自动化，机器人提交仅涉及这两个版本号字段）；
+- 已用于其它提交的标签版本不允许复用；标签触发（push `v*`）不改写已推送的
+  标签，要求标签所指提交内的版本已与标签一致，否则改用手动触发；
 - 一次性 workflow（`*-once.yml`）禁止入库（AGENTS.md §4）；
 - **CI 不是唯一防线**：地址守卫在 pre-push 就拦了一道，因为等 CI 红的时候，
   东西已经在远端历史里了。

@@ -1,11 +1,12 @@
 name: 发版 Release
 
-# 插件市场（官方源与社区源）会扫描仓库的 GitHub Release 作为版本来源，
-# 因此发版统一走这条工作流：push `v*` 标签，或在 main 上手动触发。
-# 版本号唯一信源是 metadata.yaml 的 version（main.py @register 必须一致）。
-#
-# 发布动作只做三件事：校验、打 zip、创建/更新 GitHub Release。
-# 不提交、不改仓库内容；普通 push / PR 的检查仍由 main-checks.yml 负责。
+# 插件市场（官方源与社区源）会扫描仓库的 GitHub Release 作为版本来源。
+# 触发方式：
+#   1) workflow_dispatch 手动输入版本号（如 1.0.1 或 v1.0.1，任何合法的语义化版本均可）：
+#      若仓库内 metadata.yaml 的 version 或 main.py @register 与输入不一致，工作流会以
+#      github-actions[bot] 账号提交一次版本同步并推回当前分支，随后以该提交打标签
+#      v<version>、打包并发布 GitHub Release；
+#   2) push v* 标签：该标签所指提交内的版本必须与标签一致（不改写已推送的标签）。
 
 on:
   push:
@@ -14,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '本次发布版本（1.0.0 或 v1.0.0；留空使用所选 Git 标签或 metadata.yaml 的 version）'
+        description: '要发布的版本号（如 1.0.1 或 v1.0.1，留空则使用仓库 metadata.yaml 的 version）；与仓库内版本不一致时自动以 github-actions[bot] 提交同步'
         required: false
         type: string
         default: ''
@@ -28,11 +29,6 @@ on:
         required: false
         type: boolean
         default: false
-      dry_run:
-        description: '演练模式：只校验与打包，不创建 GitHub Release'
-        required: false
-        type: boolean
-        default: true
 
 permissions:
   contents: read
@@ -42,40 +38,91 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  metadata:
-    name: 确定发行标签与构建提交
+  prepare:
+    name: 解析版本并同步仓库
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    permissions:
+      contents: write
+    timeout-minutes: 10
     outputs:
-      version: ${{ steps.meta.outputs.version }}
-      tag: ${{ steps.meta.outputs.tag }}
-      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+      version: ${{ steps.prep.outputs.version }}
+      tag: ${{ steps.prep.outputs.tag }}
+      is_prerelease: ${{ steps.prep.outputs.is_prerelease }}
+      commit_sha: ${{ steps.prep.outputs.commit_sha }}
+      bumped: ${{ steps.prep.outputs.bumped }}
     steps:
       - name: 检出
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
 
-      - name: 解析版本并校验一致性
-        id: meta
+      - name: 解析版本并同步仓库版本
+        id: prep
         env:
           INPUT_TAG: ${{ inputs.tag }}
           MARK_PRERELEASE: ${{ inputs.prerelease }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          requested="${INPUT_TAG:-}"
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ -z "$requested" ]; then
-            requested="$GITHUB_REF_NAME"
-          fi
-          requested="${requested#v}"
-          meta_version="$(python3 - <<'PY'
+
+          read_meta_version() {
+            python3 - <<'PY'
           import re
           text = open("metadata.yaml", encoding="utf-8").read()
-          m = re.search(r'^version:\s*"?([^"\s#]+)"?\s*$', text, re.M)
-          print(m.group(1) if m else "")
+          m = re.search(r'(?m)^version:\s*"?([^"\s#]+)"?\s*$', text)
+          print(m.group(1) if m else "", end="")
           PY
-          )"
+          }
+
+          read_reg_version() {
+            python3 - <<'PY'
+          import re
+          text = open("main.py", encoding="utf-8").read()
+          m = re.search(r"@register\((.*?)\)\s*\nclass ", text, re.S)
+          quoted = re.findall(r'"([^"]*)"', m.group(1)) if m else []
+          print(quoted[-1] if quoted else "", end="")
+          PY
+          }
+
+          apply_bump() {
+            python3 - "$requested" <<'PY'
+          import pathlib, re, sys
+          version = sys.argv[1]
+
+          p = pathlib.Path("metadata.yaml")
+          t = p.read_text(encoding="utf-8")
+          pattern = re.compile(r'(?m)^version:\s*"?[^"\s#]+"?\s*$')
+          if not pattern.search(t):
+              raise SystemExit("metadata.yaml 找不到 version 行")
+          p.write_text(pattern.sub('version: "%s"' % version, t, count=1), encoding="utf-8")
+
+          p = pathlib.Path("main.py")
+          t = p.read_text(encoding="utf-8")
+          m = re.search(r"@register\((.*?)\)(\s*\nclass )", t, re.S)
+          if not m:
+              raise SystemExit("main.py 找不到 @register 调用")
+          block = m.group(1)
+          quoted = list(re.finditer(r'"([^"]*)"', block))
+          if not quoted:
+              raise SystemExit("main.py @register 缺少版本字符串参数")
+          last = quoted[-1]
+          new_block = block[:last.start()] + '"%s"' % version + block[last.end():]
+          p.write_text(t[:m.start(1)] + new_block + t[m.end(1):], encoding="utf-8")
+          print("已同步 metadata.yaml 与 main.py 的版本为 %s" % version)
+          PY
+          }
+
+          requested="${INPUT_TAG:-}"
+          if [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ]; then
+            requested="$REF_NAME"
+          fi
+          requested="${requested#v}"
+          requested="${requested#V}"
+
+          meta_version="$(read_meta_version)"
           if [ -z "$meta_version" ]; then
             echo "::error::metadata.yaml 缺少可解析的 version"
             exit 1
@@ -83,59 +130,113 @@ jobs:
           if [ -z "$requested" ]; then
             requested="$meta_version"
           fi
-          if [ "$requested" != "$meta_version" ]; then
-            echo "::error::请求的版本 $requested 与 metadata.yaml 的 version $meta_version 不一致；请先更新 metadata.yaml 与 main.py @register"
+          if ! printf '%s' "$requested" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'; then
+            echo "::error::版本号不符合语义化版本（如 1.0.1 或 1.1.0-beta.1）：$requested"
             exit 1
           fi
-          if ! printf '%s' "$meta_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::version 不符合语义化版本（如 1.0.0 或 1.0.0-rc.1）：$meta_version"
-            exit 1
+          tag="v$requested"
+          reg_version="$(read_reg_version)"
+          bumped=false
+
+          if [ "$EVENT_NAME" = "push" ]; then
+            if [ "$meta_version" != "$requested" ] || [ "$reg_version" != "$requested" ]; then
+              echo "::error::标签 $tag 指向的提交内版本（metadata.yaml=$meta_version，main.py=$reg_version）与标签不一致；标签不可改写，请改用 workflow_dispatch 手动触发以自动同步并发布"
+              exit 1
+            fi
+            commit_sha="$(git rev-parse HEAD)"
+          else
+            if [ "$REF_TYPE" != "branch" ]; then
+              echo "::error::手动触发请选择分支（如 main），当前为 $REF_TYPE $REF_NAME"
+              exit 1
+            fi
+            branch="$REF_NAME"
+            head_sha="$(git rev-parse HEAD)"
+            existing_tag="$(git ls-remote --refs origin "refs/tags/$tag" 2>/dev/null | awk '{print $1}' | head -n1)"
+            if [ -n "$existing_tag" ]; then
+              if [ "$meta_version" = "$requested" ] && [ "$reg_version" = "$requested" ] && [ "$existing_tag" = "$head_sha" ]; then
+                echo "标签 $tag 已指向当前提交 $head_sha，允许更新该版本的 Release"
+              else
+                echo "::error::版本号 $requested 已用于标签 $tag（提交 $existing_tag），版本号不可复用；请换用新的版本号"
+                exit 1
+              fi
+            fi
+            commit_sha="$head_sha"
+            if [ "$meta_version" != "$requested" ] || [ "$reg_version" != "$requested" ]; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              pushed=false
+              for attempt in 1 2 3; do
+                git fetch --quiet origin "$branch"
+                git checkout --quiet -B "$branch" "origin/$branch"
+                apply_bump
+                now_meta="$(read_meta_version)"
+                now_reg="$(read_reg_version)"
+                if [ "$now_meta" != "$requested" ] || [ "$now_reg" != "$requested" ]; then
+                  echo "::error::版本同步后校验失败（metadata.yaml=$now_meta，main.py=$now_reg，期望 $requested）"
+                  exit 1
+                fi
+                if git diff --quiet -- metadata.yaml main.py; then
+                  echo "远端分支 $branch 已是目标版本 $requested，无需提交"
+                  pushed=true
+                  break
+                fi
+                git add metadata.yaml main.py
+                git commit -q -F - <<MSG
+          chore(release): 版本号升为 ${requested}
+
+          由发版工作流根据手动输入自动同步仓库内版本号：metadata.yaml 的
+          version 与 main.py @register 的版本参数统一为 ${requested}，随后
+          打标签 v${requested}、打包并发布 GitHub Release。
+
+          文档: 同步 metadata.yaml 与 main.py 的版本号。
+          MSG
+                if git push --quiet origin "HEAD:refs/heads/$branch"; then
+                  pushed=true
+                  bumped=true
+                  break
+                fi
+                echo "推送冲突，拉取远端后重试（第 ${attempt} 次）"
+                sleep 2
+              done
+              if [ "$pushed" != "true" ]; then
+                echo "::error::无法把版本同步提交推送到 $branch（分支保护或持续冲突）"
+                exit 1
+              fi
+              commit_sha="$(git rev-parse HEAD)"
+            fi
           fi
-          # main.py @register 的版本参数必须与 metadata.yaml 一致（AstrBot 运行时显示它）。
-          python3 - "$meta_version" <<'PY'
-          import re, sys
-          expected = sys.argv[1]
-          text = open("main.py", encoding="utf-8").read()
-          m = re.search(r"@register\((.*?)\)\s*\nclass ", text, re.S)
-          if not m:
-              raise SystemExit("main.py 找不到 @register 调用")
-          quoted = re.findall(r'"([^"]*)"', m.group(1))
-          if not quoted or quoted[-1] != expected:
-              raise SystemExit("main.py @register 的版本 %r 与 metadata.yaml 的 %r 不一致" % (quoted[-1] if quoted else None, expected))
-          PY
-          tag="v$meta_version"
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
-            echo "::error::标签 $GITHUB_REF_NAME 与 metadata.yaml 的 version 不符（期望 $tag）"
-            exit 1
-          fi
-          if git show-ref --verify --quiet "refs/tags/$tag" &&
-             [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
-            echo "::error::标签 $tag 已指向其它提交；请检出该标签的提交再重跑"
-            exit 1
-          fi
+
           prerelease=false
-          if [[ "${meta_version%%+*}" == *-* || "$MARK_PRERELEASE" == "true" ]]; then
+          if [[ "${requested%%+*}" == *-* || "$MARK_PRERELEASE" == "true" ]]; then
             prerelease=true
           fi
-          printf 'version=%s\ntag=%s\nis_prerelease=%s\n' "$meta_version" "$tag" "$prerelease" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$requested"
+            echo "tag=$tag"
+            echo "is_prerelease=$prerelease"
+            echo "commit_sha=$commit_sha"
+            echo "bumped=$bumped"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "### Release Metadata"
             echo ""
-            echo "- **Version**: \`$meta_version\`"
+            echo "- **Version**: \`$requested\`"
             echo "- **Tag**: \`$tag\`"
-            echo "- **Commit**: \`$(git rev-parse HEAD)\`"
+            echo "- **Commit**: \`$commit_sha\`"
+            echo "- **Version Synced by Bot**: \`$bumped\`"
             echo "- **Prerelease**: \`$prerelease\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   checks:
     name: 发布前检查
-    needs: metadata
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: 检出
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -155,7 +256,7 @@ jobs:
 
   build:
     name: 打包插件 zip
-    needs: [metadata, checks]
+    needs: [prepare, checks]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -164,13 +265,14 @@ jobs:
       - name: 检出
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           fetch-depth: 1
           persist-credentials: false
 
       - name: 打包（仅受跟踪文件）并校验
         id: pack
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist
@@ -187,6 +289,25 @@ jobs:
             unzip -l "dist/$name" | grep -q "astrbot_plugin_resource_watch/$required" || {
               echo "::error::插件包缺少必需文件：$required"; exit 1; }
           done
+          # 包内版本必须与本次请求的版本一致（metadata.yaml 与 main.py @register）。
+          unzip -p "dist/$name" astrbot_plugin_resource_watch/metadata.yaml > /tmp/pkg-metadata.yaml
+          unzip -p "dist/$name" astrbot_plugin_resource_watch/main.py > /tmp/pkg-main.py
+          python3 - "$VERSION" <<'PY'
+          import re, sys
+          version = sys.argv[1]
+          meta = open("/tmp/pkg-metadata.yaml", encoding="utf-8").read()
+          m = re.search(r'(?m)^version:\s*"?([^"\s#]+)"?\s*$', meta)
+          packed = m.group(1) if m else ""
+          if packed != version:
+              raise SystemExit("包内 metadata.yaml 的 version 为 %r，与请求的 %r 不一致" % (packed, version))
+          src = open("/tmp/pkg-main.py", encoding="utf-8").read()
+          m = re.search(r"@register\((.*?)\)\s*\nclass ", src, re.S)
+          quoted = re.findall(r'"([^"]*)"', m.group(1)) if m else []
+          reg = quoted[-1] if quoted else ""
+          if reg != version:
+              raise SystemExit("包内 main.py @register 的版本为 %r，与请求的 %r 不一致" % (reg, version))
+          print("包内版本校验通过：%s" % version)
+          PY
           (cd dist && sha256sum "$name" > SHA256SUMS.txt && cat SHA256SUMS.txt)
           printf 'zip_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
           {
@@ -209,19 +330,16 @@ jobs:
 
   publish-release:
     name: 发布 GitHub Release
-    needs: [metadata, build]
-    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    needs: [prepare, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    concurrency:
-      group: publish-${{ needs.metadata.outputs.tag }}
-      cancel-in-progress: false
     timeout-minutes: 10
     steps:
       - name: 检出本次构建提交
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ needs.prepare.outputs.commit_sha }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -233,8 +351,8 @@ jobs:
 
       - name: 重新校验包与校验和
         env:
-          VERSION: ${{ needs.metadata.outputs.version }}
-          TAG: ${{ needs.metadata.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
           ZIP_NAME: ${{ needs.build.outputs.zip_name }}
         run: |
           set -euo pipefail
@@ -274,34 +392,32 @@ jobs:
             echo "### Release Summary (${TAG})"
             echo ""
             echo "- **Version**: \`${VERSION}\`"
-            echo "- **Prerelease**: \`${{ needs.metadata.outputs.is_prerelease }}\`"
+            echo "- **Prerelease**: \`${{ needs.prepare.outputs.is_prerelease }}\`"
             echo ""
             echo '```text'
             cat dist/SHA256SUMS.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 创建或更新 GitHub Release
+      - name: 创建标签并创建或更新 GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.metadata.outputs.tag }}
-          IS_PRE: ${{ needs.metadata.outputs.is_prerelease }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          COMMIT_SHA: ${{ needs.prepare.outputs.commit_sha }}
+          IS_PRE: ${{ needs.prepare.outputs.is_prerelease }}
           IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
         run: |
           set -euo pipefail
-          commit="$(git rev-parse HEAD)"
-          ref="refs/tags/$TAG"
-          remote_ref="$(git ls-remote --refs origin "$ref")"
-          if [ -z "$remote_ref" ]; then
-            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$commit" > /dev/null
-          fi
-          git fetch --quiet --no-tags origin "$ref"
-          if [ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$commit" ]; then
-            echo "::error::标签 $TAG 未指向本次构建的提交 $commit"
+          existing="$(git ls-remote --refs origin "refs/tags/$TAG" | awk '{print $1}' | head -n1)"
+          if [ -z "$existing" ]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$COMMIT_SHA" > /dev/null
+            echo "已创建标签 $TAG -> $COMMIT_SHA"
+          elif [ "$existing" != "$COMMIT_SHA" ]; then
+            echo "::error::标签 $TAG 已指向 $existing，与本次构建提交 $COMMIT_SHA 不一致；版本号不可复用"
             exit 1
           fi
           flags=(--title "AstrBot Resource Monitor ${TAG}" --notes-file release-notes.md
-                 "--prerelease=$IS_PRE" "--draft=$IS_DRAFT" --target "$commit" --verify-tag)
+                 --prerelease="$IS_PRE" --draft="$IS_DRAFT" --target "$COMMIT_SHA" --verify-tag)
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
             gh release edit "$TAG" "${flags[@]}"

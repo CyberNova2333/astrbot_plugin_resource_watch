@@ -25,7 +25,7 @@ python -m compileall -q watch main.py
 
 ## 分支与提交
 
-- 默认正式 `main`，无默认 PR；未经当前用户授权不提交/推送。禁止 Agent 命名分支，不用新分支触发 CI 或用 CI 代提交。
+- 默认正式 `main`，无默认 PR；未经当前用户授权不提交/推送。禁止 Agent 命名分支，不用新分支触发 CI 或用 CI 代提交（例外：用户明确要求的发版工作流 `release.yml` 在手动触发时可由 `github-actions[bot]` 自动提交版本号同步）。
 - 例外仅 `hotfix/<用途>`（24 小时）与 `surgery/<用途>`（72 小时），全会话最多一条。用途至少两个有意义的 kebab 词，非随机串、纯日期或泛称。已有可接续分支优先复用；远端非 main 在 2 小时内有活动且未删时不新开。
 - 开分支前 `python tools/check-branch-hygiene.py --can-branch` 退出 0 并登记 `ACTIVE.md`。退役前对有价值内容先打 `archive/<原分支名>` tag 并确认远端，再合入后退役；不得把 archive/research 当长期分支。
 - 标题 `type(scope): 中文描述`，允许 `feat fix refactor docs test chore ci perf build`；一功能一提交，正文说明原因，结尾 `文档: …` 交代变化或具体不影响原因。
