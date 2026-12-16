@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # install-settings.py [target-settings.json] [--exclude-untracked]
 #   幂等地把护栏 hooks + attribution.sessionUrl=false 合并进一个 settings.json：
 #   * 不给路径 => ~/.claude/settings.json(本机 CLI 用户级)

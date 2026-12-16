@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # forbid-tamper.sh — PreToolUse hook for Bash（rev4 新增，可选）。拦 Agent "顺手修掉护栏" 的典型犯蠢动作:
 # 改 core.hooksPath / disableAllHooks、删改护栏目录、给 settings.json 动手脚。仍是提醒级(Agent 为 root)。
 set -uo pipefail

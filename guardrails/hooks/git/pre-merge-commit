@@ -1,3 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # git pre-merge-commit — `git merge` 产生的提交不会触发 pre-commit，这里转交同一套检查。
 exec "$(dirname "$0")/pre-commit" "$@"

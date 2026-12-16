@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # git pre-commit — R6 签名配置强制 + 新增内容扫描(引擎)。
 # rev4: 只扫"新增行 + 涉及路径"(旧版把被删除的行也扫了 => 清理违规词的提交永远提交不上);
 #       Agent 通用密钥用 ssh-keygen 算 user.signingkey 的真实指纹再比(旧版拿指纹去 grep 公钥文本，永远比不中);

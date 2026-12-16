@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # 消息卫生: 会话链接/型号档位/私有仓名/TOKEN/域名 -> 中性化。用法: git filter-repo --message-callback "$(cat msgcb-hygiene.py)"
 # rev4: 私有仓名→中性名 的映射不再内嵌在本文件(本文件随包分发)，改读本机 sanitize-map.json(与私有种子放一起，不分发):
 #   {"legacy_project": "neutral_project", "<私有仓名>": "<中性名>", ...}   # key 是正则(re.I)，按文件顺序依次替换

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # forbid-read-path.sh — PreToolUse hook for Read / Grep（读取文件**内容**的工具通道）。
 #
 # 为什么需要它：

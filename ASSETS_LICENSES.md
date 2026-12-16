@@ -6,7 +6,7 @@
 **上游仓库地址：** `https://github.com/CyberNova2333/astrbot-resource-monitor`  
 **所对应的仓库版本及发行物：** `main` 分支（基于当前仓库及 `LGPL-3.0-only` 许可迁移更新）
 
-**记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪的 Python 插件源码（含独立无框架依赖的 `watch/` 判据层）、`tools/` 守卫脚本、`tests/` 与 `demo/` 原创实现（CyberNova 唯一著作权并统一按 `LGPL-3.0-only` 授权，所引用的 GPLv3 原文随附于 `licenses/GPL-3.0.txt`）、`requirements.txt`（仅运行期依赖 `aiohttp>=3.8`，Apache-2.0）、`docs-site/` 原创文档（`CC BY-SA 4.0` 独立授权）与自托管字体及脚本。未核实范围：用户运行环境自备的 `AstrBot`（`AGPL-3.0`）宿主框架与 Python 第三方运行库（不在本仓库中分发）；当本插件加载进 `AstrBot` 宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务。
+**记录覆盖范围及尚未核实部分：** 已核实本仓库全部受 Git 跟踪的 Python 插件源码（含独立无框架依赖的 `watch/` 判据层）、`tools/` 守卫脚本、`guardrails/` 护栏脚本与钩子、`tests/` 与 `demo/` 原创实现（CyberNova 唯一著作权并统一按 `LGPL-3.0-only` 授权，所引用的 GPLv3 原文随附于 `licenses/GPL-3.0.txt`）、`requirements.txt`（仅运行期依赖 `aiohttp>=3.8`，Apache-2.0）、`docs-site/` 原创文档（`CC BY-SA 4.0` 独立授权）、docs-site 第一方主题代码（`.vitepress/theme/`、`config.mts`、`data/`，按 `LGPL-3.0-only` 授权）与自托管字体及第三方前端库（各自保留原许可）。未核实范围：用户运行环境自备的 `AstrBot`（`AGPL-3.0`）宿主框架与 Python 第三方运行库（不在本仓库中分发）；当本插件加载进 `AstrBot` 宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务。**不溯及既往**：2026-12-15 许可证迁移之前的提交与发行物仍按其获得时的 `AGPL-3.0` 及当时附加条款继续有效，本次切换仅对之后的版本适用。
 
 **清单最后更新日期：** `2026-12-15`
 
@@ -18,7 +18,7 @@
 
 1. 本清单记录事实及授权依据，不由登记、标签、Git 字段或 `meta.json` 自行产生版权或转让。
 2. 下游在遵守对应开源许可证的前提下无须沿用本文件格式或自动化工作流。与实际采用材料有关、依法或依有效许可应保留的版权、许可、免责、`NOTICE` 和合理署名，仍须按该依据保留；原许可要求完整文本或特定位置、方式的，链接和摘要不能代替。
-3. 仓库内既有的 `AUTHORS`、`NOTICE`、`COPYING`、`LICENSE`、`LICENSE.TXT`、`THIRD_PARTY.md`、`THIRD_PARTY_NOTICES.md`、`UPSTREAM.md`、`licenses/`（含 `licenses/GPL-3.0.txt`）及 `LICENSES/` 等文件继续原样保留并在此索引；不因采用本清单而删减应保留原文。
+3. 仓库内既有的 `LICENSE`（含 `licenses/GPL-3.0.txt`）等许可文件继续原样保留并在此索引；若仓库将来出现 `AUTHORS`、`NOTICE`、`COPYING`、`THIRD_PARTY.md` 等署名/声明文件，同样继续原样保留并以本清单索引。不因采用本清单而删减应保留原文。
 
 ## 一、本项目人类作者与贡献者 (Project Human Authors & Contributors)
 

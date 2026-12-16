@@ -1,5 +1,16 @@
 # 指南变更记录
 
+## 2026-12-16：三路循环审查第一轮——安全、并发与许可一致性修复
+
+- 触发：三个独立审查（安全 / 并发与性能 / 新旧代码交互与许可合规）共确认 17 项问题。本轮全部修复并补回归测试（276 → 287 项）。
+- 安全面：远端 `client.version`（版本闸门）与本地 `notify.prefix` 现统一过 `safe()` 清洗（原为渲染层唯二未清洗的出群字段，可被伪造告警/CQ 码注入）；`INVISIBLE` 补 `‌`/`؜` 等 bidi 控制字符；`validate_entry_url` 加载期拒绝 userinfo（原为加载成功、探测期一条永远查不完的 P0）；`user_agent`/`state_dir` 加载期拒绝控制字符与 `..` 段；`store.load_json` 补 `RecursionError`（深嵌套损坏状态原来会让插件起不来，违背「坏了就当没有」契约），落盘改用同目录独占临时文件（不再跟随预置软链）；热更包声明尺寸加绝对上限（8 GiB，超出判「版本文件不可信」，封死敌意版本 json 借 2^63 声明把带宽钉满的路径）；`Mirror.url_for` 拒绝 `..`/`?`/`#`/控制字符文件名；SSRF 边界显式拒绝 CGNAT/基准/IETF 指派段（不依赖 stdlib 分类位，未打 CVE-2024-4032 补丁的解释器上原会放行 CGNAT），地址守卫同步登记这些策略常量并补正负例回归。
+- 并发与资源：后台慢任务派发补 `_slow_lock` 对称检查（手动慢轮进行中不再双跑慢周期）；同实例二次 `initialize` 重建停止位（terminate→initialize 路径不再「日志报已启动、循环首轮即退」）；`terminate` 有界等待在途命令轮；快轮 `last_results` 改按 key 合并（慢周期结果不再从状态一览里消失）；换址线路只退休自己的覆盖（`Rotation.retire_mirrors`，不再整体清零其余线路的 7 天窗口）；坏包失败重试头两次保持基准节奏、其后指数退避封顶慢周期（恢复确认不受退避拖慢）；清单/慢轮 gather 逐任务隔离（单线路意外异常不再废掉整轮）；慢轮进状态机时取当前时刻（长 digest 不再推迟恢复/提醒时钟）；投递失败按会话指数退避（首次失败仍走基础节奏）；热路径落盘移出事件循环（`to_thread`）；快周期按目标时刻推进（轮耗时不再拉长实际节律）。
+- 配置一致性：删除 `alert.mute_command_admin_only` 死开关（真实闸门一直是 `command.privileged_admin_only`，schema 提示与样例已对齐）；`config.example.json` 的 alert 段改用运行时实际读取的三个键名；`packages` 行格式与映射对象在面板扁平写法与本地 JSON `source` 对象**统一接受**（原先对象写法一报错、空列表一静默通过，两路径行为相反）；新增「packages 键必须已在 version_files 声明」的加载期交叉校验（配错对原先会静默跳过整包核对）。
+- 许可完整性：`guardrails/` 全部 33 个第一方脚本与 docs-site 第一方主题代码补 `SPDX-License-Identifier: LGPL-3.0-only` 头；ASSETS_LICENSES 覆盖范围补登 `guardrails/` 与主题代码、修正幻影文件索引；README 与 ASSETS 补「迁移不溯及既往」表述（2026-12-15 前的提交仍按当时 AGPL-3.0 及附加条款有效）；仓库内测试计数口径同步（252 → 287）。
+- 验证：地址守卫、分支卫生、`compileall`、docs-site 构建、repo-docs 校验全部通过；287 项单元测试（5 项因系统缺 aiohttp 跳过）全绿。守卫/hooks 的 `git fetch` 补 `--` 终结符防远端分支名注入。
+
+Synced through b965c0bcdc37a304c2160712be07f9082c23cfe5（本轮修复随后续系列提交落地）
+
 ## 2026-12-15：面板补齐静态镜像模式的版本包映射
 
 - 触发：真实 AstrBot 功能实测发现，`mirrors`（静态线路表）模式下 `_conf_schema.json` 没有 `packages` 字段——AstrBot 面板只能表达字符串列表，手加进配置文件的映射也会被宿主按 schema 归一化剥掉，「热更包整包核对」在纯面板配置的静态模式下不可达（入口模式由远端文档 `watch.packages` 声明、本地 JSON `source` 对象两条替代路径不受影响）。

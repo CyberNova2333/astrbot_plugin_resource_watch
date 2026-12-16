@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # scan-repo.py <repo-path> [--scan-current] [--scan-history]
 #   默认/--scan-current: HEAD 当前树文本文件 + 全历史提交消息。
 #   --scan-history: 每个历史提交的所有树文本文件(重量级,仅在确需查"历史上曾出现违规"时显式用)。

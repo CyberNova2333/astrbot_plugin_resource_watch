@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: LGPL-3.0-only
+This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 // token-helper.cpp —— 护栏运行时凭据数据源(模板)。
 //
 // 用法:

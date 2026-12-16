@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # git pre-push — 分支 + 新提交(签名/消息/私有仓名/作者) 复查(引擎)。
 # rev4: 把 remote 名($1)传给引擎，只审远端没有的提交；旧版新分支会重审全历史(遇到历史上任何未签名提交即永久卡死)。
 export PYTHONUTF8=1   # 中文 Windows / GBK 区域设置下让 python3 统一按 UTF-8 读写（标准流、open、子进程输出）

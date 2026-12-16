@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 """Shell 命令解析共用层：引号与选项值不能被当作命令或开关。"""
 import re
 import shlex

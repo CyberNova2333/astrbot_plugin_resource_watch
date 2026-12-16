@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # forbid-push.sh — PreToolUse hook for Bash，命中 `git … push`（快速预防层）。权威 refs/签名检查在 git pre-push。
 # rev4: 放行不输出 allow; 拦 --no-verify; 补上 Claude Code 实际使用的形态 `git push -u origin claude/xxx`(rev3 只认 HEAD:claude/ 形态)。
 # R5 = 禁推一切 Agent 分支(前缀表来自 policy.agent_branch_prefixes)。不做 main/强推保护——那是托管平台的活(CNB 的保护分支与推送管控、GitHub 的 ruleset)。

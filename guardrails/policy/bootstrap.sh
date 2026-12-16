@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # bootstrap.sh —— 护栏铺设脚本(rev4)。两种用法：
 #   A) Anthropic 云端 → Environment → Setup Script：把本文件整段粘进去，由部署环境设置 HOOK_PACKAGE_URL。
 #      (Setup Script 以 root、在仓库根目录运行；每个环境缓存只跑一次；地址只保存在部署侧)

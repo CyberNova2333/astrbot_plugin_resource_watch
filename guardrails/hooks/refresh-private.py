@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # refresh-private.py — 重建 private-repos.json：对**所有所有者**做一次私有仓并集。
 #
 # 来源(并集)。CNB 平台是主来源；GitHub(2、3)是可选来源，只在仍有私有仓托管在 GitHub 时才需要配置:

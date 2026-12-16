@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: LGPL-3.0-only
+# This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt).
 # _lib.sh — 四个 PreToolUse hook 共用的小函数。被 source，不单独执行。
 # 语义(对齐 Claude Code hooks 文档):
 #   * 放行 = "不表态": exit 0 且不输出。旧版输出 permissionDecision=allow，等于给 Bash/Write/Edit 全部跳过权限确认。

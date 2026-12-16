@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: LGPL-3.0-only
+This file is part of AstrBot Resource Monitor and is licensed under GNU LGPLv3 only (see LICENSE and licenses/GPL-3.0.txt). */
 <script setup>
 import DefaultTheme from "vitepress/theme";
 import { ref, computed, onMounted, watch } from "vue";
