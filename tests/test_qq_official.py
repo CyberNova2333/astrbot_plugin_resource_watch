@@ -220,6 +220,16 @@ class QQOfficialTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("管理员", replies[0].text)
         self.assertEqual(plugin._outbox[0]["remaining"], [GROUP])
 
+    async def test_confirming_last_recipient_leaves_no_empty_outbox_on_disk(self):
+        plugin = self.make_plugin()
+        plugin._queue_messages(["待确认"])
+        await self.replies(event_for(), plugin)
+        await self.replies(event_for(command="确认"), plugin)
+        self.assertEqual(plugin._outbox, [])
+        from watch import store as state_store
+        saved = state_store.load_json(plugin._state_path())
+        self.assertEqual(saved["outbox"], [])
+
     async def test_confirm_is_bound_to_viewer_and_only_removes_that_recipient(self):
         plugin = self.make_plugin([GROUP, OTHER_GROUP])
         plugin._queue_messages(["共同通知"])

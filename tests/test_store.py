@@ -39,3 +39,11 @@ class StoreTests(unittest.TestCase):
             self.assertIsNone(store.save_json(path, {"outbox": []}))
             self.assertEqual(store.load_json(path), {"outbox": []})
             self.assertEqual(Path(target).read_text(encoding="utf-8"), "原始内容")
+
+    def test_unencodable_state_returns_error_instead_of_raising(self):
+        """孤立代理字符写不进 UTF-8：必须回到「保存失败」契约而不是抛穿。"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "state.json")
+            self.assertIsNotNone(store.save_json(path, {"text": "\ud800"}))
+            self.assertIsNone(store.load_json(path))
+            self.assertIsNotNone(store.save_text(path, "\ud800"))

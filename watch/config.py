@@ -231,6 +231,9 @@ def _packages_from_lines(value) -> dict:
             if not v:
                 # 行格式拒绝空包名，映射写法同样拒绝——统一契约不留角落。
                 raise ConfigError("packages 里 %s 的包名为空" % k)
+            if k in mapping and mapping[k] != v:
+                # 去空格归一后的大小写同键冲突与行格式同判：不静默取后者。
+                raise ConfigError("packages 里 %s 对应了两个不同的包名" % k)
             mapping[k] = v
         return mapping
     if not isinstance(value, list) or any(not isinstance(x, str) for x in value):

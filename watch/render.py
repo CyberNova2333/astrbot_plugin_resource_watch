@@ -60,7 +60,7 @@ IMPACT = {
 # 判据是「**出群那一刻**净化」而不是入口处：探针内部要拿原样的值去比对（截断过
 # 的哈希就没法比了），而状态机的键也必须稳定。所以只有这一层做净化。
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-INVISIBLE = re.compile(r"[\u00ad\u0600-\u0605\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]")
+INVISIBLE = re.compile(r"[\u00ad\u0600-\u0605\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff\ufeff]")
 AT_ALL = re.compile(r"@(全体成员|everyone|all)", re.I)
 PLATFORM_CODE = re.compile(r"\[(CQ|at|mirai|face|json|xml):", re.I)
 

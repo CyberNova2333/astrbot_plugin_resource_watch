@@ -40,7 +40,10 @@ def save_text(path: str, text: str) -> Optional[str]:
         os.chmod(tmp, 0o644)
         os.replace(tmp, path)      # 原子替换：中途挂掉也不会留半截文件
         return None
-    except OSError as e:
+    except (OSError, ValueError) as e:
+        # ValueError 覆盖 UnicodeEncodeError：远端 JSON 转义出的孤立代理字符
+        # 写不进 UTF-8 文件——这同样属于「写不进去」，必须回到调用方的
+        # 「保留内存、稍后重试」契约，而不是抛穿 async 落盘路径。
         return str(e)
     finally:
         if tmp is not None and os.path.exists(tmp):

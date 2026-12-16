@@ -94,6 +94,18 @@ class DeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.context.send_message.await_count)
         self.assertTrue(all("恢复" in c.args[1].text for c in self.context.send_message.await_args_list))
 
+    async def test_late_old_snapshot_cannot_roll_back_newer_state(self):
+        """慢的旧快照（低序号）完成后不得覆盖已写入的新状态。"""
+        plugin = self.plugin
+        plugin._queue_messages(["旧"])
+        old_text = plugin._payload_text()
+        old_seq = plugin._next_write_seq()
+        plugin._queue_messages(["新"])
+        plugin._persist()                       # 新状态以更高序号先落盘
+        self.assertTrue(plugin._write_text(old_text, old_seq))   # 迟到的旧写被跳过
+        saved = store.load_json(plugin._state_path())
+        self.assertEqual([item["text"] for item in saved["outbox"]], ["旧", "新"])
+
     async def test_storage_failure_defers_sending_without_dropping_queue(self):
         self.plugin._queue_messages(["待发"])
         with patch.object(glue.store, "save_text", return_value="磁盘不可写"):

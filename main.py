@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 import math
 import os
 import re
@@ -59,6 +60,11 @@ class ResourceWatch(Star):
         # 投递失败的每会话退避状态（只存内存）：连续失败次数 + 最近一次失败时刻。
         self._session_failures = {}
         self._session_failed_at = {}
+        # 落盘写者闸：同步路径（事件循环线程）与 to_thread 工作线程共用；
+        # 按序号丢弃迟到的旧快照，避免慢的旧写覆盖刚完成的新状态。
+        self._write_gate = threading.Lock()
+        self._write_seq = 0
+        self._written_seq = 0
         self._stop = asyncio.Event()
         self.gate: Optional[commands.CommandGate] = None
         # 一次只跑一轮。没有这把锁的话，群里一条命令就能和后台循环**并发**跑：
@@ -350,12 +356,17 @@ class ResourceWatch(Star):
                 return "请先用 /线路 通知 查看当前通知，再确认；重启或通知过期后需重新查看。"
             previous = list(item["remaining"])
             item["remaining"].remove(viewer[0])
+            emptied = not item["remaining"]
+            if emptied:
+                # 先移除再落盘：否则最后一条确认后磁盘里仍留一个空
+                # remaining 的 outbox 条目（静音/重启期间会一直残留）。
+                self._outbox.remove(item)
             if not self._persist():
                 item["remaining"] = previous
+                if emptied:
+                    self._outbox.append(item)
                 self._shown_notifications[viewer] = item
                 return "状态保存失败，通知尚未确认，请稍后重试。"
-            if not item["remaining"]:
-                self._outbox.remove(item)
             return "已确认本会话的这条通知。可用 /线路 通知 继续查看。"
 
     # ── 状态落盘 ────────────────────────────────────────────
@@ -376,26 +387,37 @@ class ResourceWatch(Star):
         data["outbox"] = self._outbox
         return json.dumps(data, ensure_ascii=False)
 
-    def _write_text(self, text):
+    def _next_write_seq(self):
+        self._write_seq += 1
+        return self._write_seq
+
+    def _write_text(self, text, seq):
         # 原子写只有一份实现（watch/store.py）——两份会各自长歪，而差别只在
         # 断电或磁盘满的时候现形。
-        why = store.save_text(self._state_path(), text)
-        if why:
-            logger.warning("[线路监控] 状态写入失败，通知暂存在内存等待重试：%s", why)
-        return not why
+        # 写者闸：并发快照的完成顺序不保证，迟到的旧序号直接跳过，
+        # 免得旧快照把刚写入的新状态（新通知、已确认条目）回退。
+        with self._write_gate:
+            if seq <= self._written_seq:
+                return True
+            why = store.save_text(self._state_path(), text)
+            if why:
+                logger.warning("[线路监控] 状态写入失败，通知暂存在内存等待重试：%s", why)
+                return False
+            self._written_seq = seq
+            return True
 
     def _persist(self):
         text = self._payload_text()
         if text is None:
             return False
-        return self._write_text(text)
+        return self._write_text(text, self._next_write_seq())
 
     async def _persist_async(self):
         """编码留事件循环线程，只有 fsync 阻塞交给工作线程。"""
         text = self._payload_text()
         if text is None:
             return False
-        return await asyncio.to_thread(self._write_text, text)
+        return await asyncio.to_thread(self._write_text, text, self._next_write_seq())
 
     def _restore(self):
         if not self.monitor:
