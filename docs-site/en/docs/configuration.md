@@ -38,8 +38,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | `alert.fire_after_failures` | `2` | `>= 1`, `<= fire_window` | Failures required inside sliding window before firing (`GREEN` -> `FIRING`) |
 | `alert.fire_window` | `3` | `>= 1` | Sliding failure window length ("M failures out of N cycles") |
 | `alert.recover_after_successes` | `2` | `>= 1` | Consecutive passing cycles required to emit `recover` notification |
-| `alert.remind_every_hours` | `6.0` | `>= 0.5` hr | Minimum interval between repeat `remind` notifications (bypassed on severity escalation) |
-| `alert.mute_command_admin_only` | `true` | Boolean | Schema placeholder; **runtime enforcement reads `command.privileged_admin_only`** |
+| `alert.remind_every_hours` | `6.0` | `>= 0.5` hr | Minimum interval between repeat `remind` notifications (bypassed on severity escalation). The admin gate for mute commands lives at `command.privileged_admin_only`; the `alert` section no longer carries a duplicate switch |
 | `degraded.probe_with_stale_config` | `true` | Boolean | Probe mirrors with cached snapshot when `entry_url` fails (marked `unknown=True`, never alerts or marks healthy) |
 | `degraded.stale_config_max_age_seconds` | `86400` | `>= 0` sec | Maximum age (24h) before stale snapshot is ignored completely |
 | `command.respond_anywhere` | `false` | Boolean | When false, silently ignores `/线路` outside `notify.sessions` and `allow_sessions` |
@@ -52,7 +51,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | `runtime.http_timeout_seconds` | `30.0` | `>= 5.0` sec | Request + redirect total timeout for small payloads (streaming digest uses min `1800s`) |
 | `runtime.max_body_bytes` | `4194304` | `>= 65536` bytes (cap `64 MiB`) | Buffered `fetch()` limit (4 MiB default; 64 MiB hard cap cannot be raised remotely) |
 
-> **Example file notice**: `config.example.json` uses legacy example keys `alert.fire_after` and `alert.recover_after`, whereas `watch/config.py` and `_conf_schema.json` actively read `fire_after_failures`, `fire_window`, and `recover_after_successes`. Update those three keys if copying `config.example.json` as a local `RESOURCE_WATCH_CONFIG` file.
+> **Example file notice**: `config.example.json` documents the same keys `watch/config.py` and `_conf_schema.json` actually read (`alert.fire_after_failures`, `alert.fire_window`, `alert.recover_after_successes`); copying it as a local `RESOURCE_WATCH_CONFIG` file works as-is.
 
 ## QQ Official Adapter Notes
 

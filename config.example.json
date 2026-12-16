@@ -51,11 +51,11 @@
   },
 
   "alert": {
-    "comment": "告警行为。fire_after 是「三轮里坏两轮才报」，remind_every 是持续故障的重复提醒间隔——不是每轮都刷（CLAUDE.md 铁律 6）。",
-    "fire_after": [2, 3],
-    "recover_after": 2,
-    "remind_every_hours": 6,
-    "mute_command_admin_only": true
+    "comment": "告警行为。fire_after_failures/fire_window 是「三轮里坏两轮才报」，remind_every 是持续故障的重复提醒间隔——不是每轮都刷（CLAUDE.md 铁律 6）。静音命令的管理员开关在 command.privileged_admin_only。",
+    "fire_after_failures": 2,
+    "fire_window": 3,
+    "recover_after_successes": 2,
+    "remind_every_hours": 6
   },
 
   "runtime": {

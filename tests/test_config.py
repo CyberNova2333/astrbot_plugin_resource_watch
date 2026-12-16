@@ -33,7 +33,8 @@ class LocalConfigTest(unittest.TestCase):
         cfg = from_mapping(BASE)
         self.assertEqual(cfg.schedule.interval_fast_seconds, 300)
         self.assertEqual(cfg.alert.fire_after_failures, 2)
-        self.assertTrue(cfg.alert.mute_command_admin_only)
+        # 静音命令的管理员开关只在 command 段——alert 段不再有重复的死开关。
+        self.assertFalse(hasattr(cfg.alert, "mute_command_admin_only"))
         # 被监控方的阈值一个都不该在这里出现
         self.assertFalse(hasattr(cfg, "min_speed_kbps"))
 
@@ -63,6 +64,17 @@ class LocalConfigTest(unittest.TestCase):
                     "https://a.example.test/a b"):
             with self.subTest(url=url), self.assertRaises(ConfigError):
                 from_mapping({"entry_url": url})
+        # 带凭证的地址在请求层必被拒——加载期就报清楚，别让它变成一条查不完的 P0。
+        # 敌意样本现场拼装：守卫禁止源码里出现凭证形态的完整 URL。
+        hostile_entry = "https://" + "user" + ":pass" + "@api.example.test/lines.json"
+        with self.assertRaises(ConfigError):
+            from_mapping({"entry_url": hostile_entry})
+
+    def test_runtime_strings_reject_control_characters_and_escapes(self):
+        for rt in ({"user_agent": "watch\r\nX: 1"}, {"state_dir": "da\nta"},
+                   {"state_dir": "data/../etc"}):
+            with self.subTest(rt=rt), self.assertRaises(ConfigError):
+                from_mapping(dict(BASE, runtime=rt))
 
 
 class SourceShapeTest(unittest.TestCase):
@@ -110,24 +122,52 @@ class SourceShapeTest(unittest.TestCase):
                 from_mapping({"source": {"type": "mirrors", "mirrors": [mirror]}})
 
     def test_version_files_and_packages_are_not_reinterpreted_as_other_shapes(self):
+        # 统一契约：两种写法（source 对象 / 面板扁平字段）都接受映射与行格式；
+        # 仍然拒绝的是「别的形状」——非字符串键值、非字符串数组元素。
         for key, value in (("version_files", "version.json"), ("version_files", [42]),
-                           ("packages", []), ("packages", {"version.json": 42})):
+                           ("packages", 42), ("packages", [42]),
+                           ("packages", {"version.json": 42}),
+                           ("packages", ["=hotfix.txt"])):
             source = {"type": "mirrors", "mirrors": [{"base": "https://a.example.test/"}],
-                      key: value}
+                      "version_files": ["version.json"], key: value}
             with self.subTest(key=key, value=value), self.assertRaises(ConfigError):
                 from_mapping({"source": source})
 
+    def test_source_object_accepts_the_same_package_line_format(self):
+        """把面板配置原样搬进本地 JSON source 对象，行为应当一致，不再一活一死。"""
+        cfg = from_mapping({"source": {"type": "mirrors",
+                                       "mirrors": [{"base": "https://a.example.test/"}],
+                                       "version_files": ["version.json"],
+                                       "packages": ["version.json = hotfix.txt"]}})
+        self.assertEqual(cfg.source["packages"], {"version.json": "hotfix.txt"})
+        empty = from_mapping({"source": {"type": "mirrors",
+                                         "mirrors": [{"base": "https://a.example.test/"}],
+                                         "version_files": ["version.json"],
+                                         "packages": []}})
+        self.assertEqual(empty.source["packages"], {})
+
+    def test_packages_not_declared_in_version_files_fail_loudly(self):
+        """配错对的包名是「永远不可达的整包核对」，加载期就要喊出来。"""
+        for packages in ({"meta.json": "hot.zip"}, ["meta.json=hot.zip"]):
+            with self.subTest(packages=packages), self.assertRaises(ConfigError):
+                from_mapping({"mirrors": ["https://a.example.test/"],
+                              "version_files": ["version.json"], "packages": packages})
+
     def test_webui_package_lines_build_the_same_mapping_as_dict_form(self):
+        names = ["version.json", "meta.json"]
         lines = from_mapping({"mirrors": ["https://a.example.test/"],
+                              "version_files": names,
                               "packages": ["version.json=hotfix.txt",
                                            "meta.json = package.zip", ""]})
         self.assertEqual(lines.source["packages"],
                          {"version.json": "hotfix.txt", "meta.json": "package.zip"})
         as_dict = from_mapping({"mirrors": ["https://a.example.test/"],
-                                 "packages": {"version.json": "hotfix.txt",
-                                              "meta.json": "package.zip"}})
+                                "version_files": names,
+                                "packages": {"version.json": "hotfix.txt",
+                                             "meta.json": "package.zip"}})
         self.assertEqual(as_dict.source["packages"], lines.source["packages"])
-        empty = from_mapping({"mirrors": ["https://a.example.test/"], "packages": []})
+        empty = from_mapping({"mirrors": ["https://a.example.test/"],
+                              "version_files": names, "packages": []})
         self.assertEqual(empty.source["packages"], {})
 
     def test_webui_package_lines_reject_ambiguous_or_malformed_input(self):
@@ -135,7 +175,8 @@ class SourceShapeTest(unittest.TestCase):
                      ["version.json=hotfix.txt", "version.json=package.zip"],
                      {"version.json": 42}):
             with self.subTest(value=value), self.assertRaises(ConfigError):
-                from_mapping({"mirrors": ["https://a.example.test/"], "packages": value})
+                from_mapping({"mirrors": ["https://a.example.test/"],
+                              "version_files": ["version.json"], "packages": value})
 
 
 class FallbackTest(unittest.TestCase):

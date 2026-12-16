@@ -43,8 +43,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | `alert.fire_after_failures` | `2` | `>= 1`，且 `<= fire_window` | 判定窗口内达到多少次失败才真正触发首次告警 |
 | `alert.fire_window` | `3` | `>= 1` | M-of-N 滑动窗口大小（默认即「3 轮里坏 2 轮」） |
 | `alert.recover_after_successes` | `2` | `>= 1` | 进入故障状态后连续多少轮正常才产生恢复通知 |
-| `alert.remind_every_hours` | `6.0` | `>= 0.5`（小时） | 持续故障重复提醒的最小间隔，防止每轮刷屏（级别升级时立即打破间隔） |
-| `alert.mute_command_admin_only` | `true` | 布尔值 | Schema 展示位；**实际命令鉴权在运行期由 `command.privileged_admin_only` 执行** |
+| `alert.remind_every_hours` | `6.0` | `>= 0.5`（小时） | 持续故障重复提醒的最小间隔，防止每轮刷屏（级别升级时立即打破间隔）。静音类命令的管理员开关见 `command.privileged_admin_only`，`alert` 段不再有重复项 |
 | `degraded.probe_with_stale_config` | `true` | 布尔值 | 主入口挂掉时是否借用上次好快照探一下各镜像清单存活作为附带线索 |
 | `degraded.stale_config_max_age_seconds` | `86400` | `>= 0`（秒） | 上次好快照的保质期（默认 24 小时），超龄则跳过降级诊断 |
 | `command.respond_anywhere` | `false` | 布尔值 | 默认只在 `notify.sessions` 与 `allow_sessions` 内响应，防止陌生群探查线路信息 |
@@ -57,7 +56,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | `runtime.http_timeout_seconds` | `30.0` | `>= 5.0`（秒） | 常规配置/清单/分块请求与重定向总时限（流式整包上限另有 1800s 保护） |
 | `runtime.max_body_bytes` | `4194304` | `>= 65536`（字节，硬上限 `64 MiB`） | 单次缓冲响应上限（默认 4 MiB），任何清单都无法抬高 64 MiB 硬上限 |
 
-> **样例文件字段对齐提示**：仓库根目录 `config.example.json` 的 `alert` 段写有历史示例键 `fire_after: [2, 3]` 与 `recover_after: 2`，**运行时 `watch/config.py` 与 `_conf_schema.json` 实际读取的是 `fire_after_failures`、`fire_window` 与 `recover_after_successes`**。直接复用 JSON 样例作为本地配置时请改写为那三个现行键名。
+> **样例文件字段对齐提示**：仓库根目录 `config.example.json` 的 `alert` 段与运行时实际读取的键（`fire_after_failures`、`fire_window`、`recover_after_successes`）一致，直接复用 JSON 样例作为本地配置即可；静音类命令的管理员开关在 `command.privileged_admin_only`。
 
 ## QQ 官方适配器（`qq_official` / `qq_official_webhook`）接线要点
 
@@ -80,4 +79,4 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 请两步核查：第一，当 WebUI 面板写入了有效源时，`watch/config.py` 会优先消费 WebUI 配置，只有面板源无效或为空时才回退 `RESOURCE_WATCH_CONFIG` 环境变量；第二，检查 `runtime.state_dir` 是否挂载在可写且重启保留的目录，若 `watch-state.json` 每次重启被清空，插件无法记住 `AlertState` 历史与已覆盖分块游标。
 
 **Q5：`mirrors` 模式下如何在 WebUI 里配 `packages` 做整包核对？**
-WebUI 面板的 `packages` 字段一行一条「版本文件=包名」（如 `version.json=hotfix.txt`），与 `mirrors` 的行格式同理；配对的版本文件会做整包流式 MD5/长度核对，没配对的只探版本 json。本地 JSON 文件也仍可直接写映射对象：`source: { "type": "mirrors", ..., "packages": {"version.json": "hotfix.txt"} }`。
+WebUI 面板的 `packages` 字段一行一条「版本文件=包名」（如 `version.json=hotfix.txt`），与 `mirrors` 的行格式同理；配对的版本文件会做整包流式 MD5/长度核对，没配对的只探版本 json。**两种写法通用**：面板行格式与本地 JSON 的映射对象（`source: { "type": "mirrors", ..., "packages": {"version.json": "hotfix.txt"} }`）在任一配置入口都接受，行为一致；`packages` 的键必须已在 `version_files` 里声明，配错对会在加载期直接报错而不是静默跳过整包核对。

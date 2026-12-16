@@ -58,7 +58,6 @@ class AlertConfig:
     fire_window: int = 3
     recover_after_successes: int = 2
     remind_every_hours: float = 6.0
-    mute_command_admin_only: bool = True
 
 
 @dataclass
@@ -185,13 +184,17 @@ def validate_entry_url(url: str) -> str:
     try:
         p = urlparse(normalized)
         # hostname/port 的格式错误会在访问属性时才抛出，必须一并转换。
+        # userinfo 在请求层被拒（http.validate_public_url）：加载期就挡下来，
+        # 别让一个「跑起来了」的配置在探测期变成一条永远查不完的 P0。
         valid = (p.scheme in ("http", "https") and bool(p.hostname)
                  and (p.port is None or p.port > 0)
+                 and p.username is None and p.password is None
                  and not any(char.isspace() for char in normalized))
     except ValueError as exc:
         raise ConfigError("entry_url 不是合法的 http(s) 地址：%r" % url) from exc
     if not valid:
-        raise ConfigError("entry_url 不是合法的 http(s) 地址：%r" % url)
+        raise ConfigError(
+            "entry_url 不是合法的 http(s) 地址（要求不含凭证与空白）：%r" % url)
     return normalized
 
 
@@ -294,15 +297,18 @@ def normalize_source(data: dict) -> dict:
                         "chunks": m.chunks, "enabled": m.enabled} for m in parsed]
             if not mirrors:
                 raise ConfigError("mirrors 源要给至少一条线路")
-            packages = spec.get("packages")
-            if packages is None:
-                packages = {}
-            if not isinstance(packages, dict) or any(
-                    not isinstance(k, str) or not isinstance(v, str) for k, v in packages.items()):
-                raise ConfigError("mirrors 源的 packages 必须是字符串映射")
+            packages = _packages_from_lines(spec.get("packages"))
+            version_files = _strings(spec.get("version_files"), "version_files")
+            # 配对不上的 packages 是「永远不可达的整包核对」——照 _packages_from_lines
+            # 的立场，拼写错误也该在加载期喊出来，而不是静默地什么都不探。
+            unmatched = [k for k in packages if k not in version_files]
+            if unmatched:
+                raise ConfigError(
+                    "packages 里的 %s 不在 version_files 里——先在 version_files "
+                    "声明这份版本 json 才能配对整包核对" % "、".join(sorted(unmatched)[:3]))
             return {"type": "mirrors", "mirrors": mirrors,
-                    "version_files": _strings(spec.get("version_files"), "version_files"),
-                    "packages": dict(packages)}
+                    "version_files": version_files,
+                    "packages": packages}
         raise ConfigError("不认识的配置源类型：%r（可用：endpoint / mirrors）"
                           % spec.get("type"))
 
@@ -373,7 +379,6 @@ def from_mapping(data: dict) -> LocalConfig:
             fire_window=max(1, _int(alert_raw, "fire_window", 3)),
             recover_after_successes=max(1, _int(alert_raw, "recover_after_successes", 2)),
             remind_every_hours=max(0.5, _float(alert_raw, "remind_every_hours", 6.0)),
-            mute_command_admin_only=_bool(alert_raw, "mute_command_admin_only", True),
         ),
         command=_section(data, "command"),
         degraded=DegradedConfig(
@@ -388,6 +393,14 @@ def from_mapping(data: dict) -> LocalConfig:
             max_body_bytes=max(64 * 1024, _int(rt_raw, "max_body_bytes", 4 * 1024 * 1024)),
         ),
     )
+    # UA 直接进请求头：控制字符在部分 HTTP 栈里把请求打挂，加载期就报清楚，
+    # 别让一个换行符把所有探针变成难懂的 P0。
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in cfg.runtime.user_agent):
+        raise ConfigError("runtime.user_agent 不能包含控制字符")
+    # 状态目录由本机操作者配置（不是远端内容），只做基础卫生：
+    # 不允许控制字符与向上穿越段，避免状态文件被指向插件目录之外。
+    if any(ord(ch) < 0x20 for ch in cfg.runtime.state_dir) or ".." in cfg.runtime.state_dir.replace("\\", "/").split("/"):
+        raise ConfigError("runtime.state_dir 不能包含控制字符或 .. 段")
     if cfg.alert.fire_after_failures > cfg.alert.fire_window:
         raise ConfigError("alert.fire_after_failures 不能大于 fire_window"
                           "（「%d 轮里坏 %d 轮」不成立）"

@@ -115,12 +115,6 @@
         "type": "float",
         "hint": "同一故障只报一次，之后每隔这么久提醒一次「还在坏」，不是每轮都刷。",
         "default": 6
-      },
-      "mute_command_admin_only": {
-        "description": "/线路 静音 限管理员",
-        "type": "bool",
-        "hint": "关掉的话群友也能静音，而静音之后没有任何人会知道告警被关了。",
-        "default": true
       }
     }
   },
