@@ -56,5 +56,5 @@ python3 -m compileall -q tools watch main.py
 
 | Legacy / Example Syntax | Current Runtime Contract | Action Needed |
 | --- | --- | --- |
-| `alert.fire_after: [2, 3]`, `alert.recover_after: 2` (`config.example.json`) | `alert.fire_after_failures: 2`, `alert.fire_window: 3`, `alert.recover_after_successes: 2` | Replace legacy array/shorthand keys when adapting `config.example.json` |
+| Legacy keys `alert.fire_after: [2, 3]`, `alert.recover_after: 2` in older configs | `alert.fire_after_failures: 2`, `alert.fire_window: 3`, `alert.recover_after_successes: 2` | Runtime and `_conf_schema.json` only read the split keys; `config.example.json` now matches them, but rewrite legacy local configs |
 | Top-level `entry_url` + `mirrors` set together | `entry_url` wins whenever non-empty | Clear `entry_url` if switching to static `mirrors` mode |

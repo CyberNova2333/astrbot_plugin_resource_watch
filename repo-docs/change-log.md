@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-16：第四轮复审确认——升级重报不 @全体 与文档残留收口
+
+- 触发：第四轮循环审查验证第三轮 3 个修复提交全部通过，确认 1 项必须修复（`at_all_on_p0` 文档称「升级重报不 @」而 P2→P0 升级的 kind="fire" 通知仍会被 `render_group` 放行 @全体——与 render 注释「只有首次报才 @ 全体」的契约不符）及若干文档残留。
+- 修复：`Notification` 增加 `escalated` 标记（state.py 升级路径置位），`render_group` 的 at_all 条件排除升级 fire——首次 P0 fire 仍 @全体，升级重报与提醒不 @；补回归钉住「P2→P0 升级不 @、新目标首次 P0 仍 @」。附带两项小修：慢轮 `guarded` 兜底的 TLS 标签改为与 `probe_tls_expiry` 同格式（`:443` 归一、IPv6 方括号），使异常路径结果也能被退役清理匹配；确认通知落盘失败的回滚按原索引插回条目（不再挪到队尾改变投递顺序）。
+- 文档残留清理：架构页 `allow_sessions` 旧表述、中英架构页与 repo-docs 的「样例旧例键」过时提示、repo-docs 两处 QQ 官方「@全体改为文本说明」表述改为「省略提及组件不补文字」、英文契约页补 manifest 顶层映射与安全文件名说明。
+- 验证：296 项单元测试全绿（系统 Python 5 项跳过）；地址守卫、分支卫生、compileall、docs-site 构建、repo-docs 校验通过。
+
+Synced through 87622289b81e424fc1ca9aadf924686197292975（本轮修复随后续提交落地）
+
 ## 2026-12-16：第三轮复审修复——TLS 退役清理、落盘契约与文档对齐
 
 - 触发：第三轮循环审查确认 6 项问题（TLS 端点退役残留、编码异常契约回归、并发落盘乱序、静态源上游行误导、确认后磁盘空条目、映射去空格冲突）与 6 项文档建议；同时用真实 AstrBot 源码核实两项"未坐实"（`PlatformMetadata.support_proactive_message` 存在且默认 True、`MessageChain.message()` 返回 `self`）均无需改动。

@@ -17,7 +17,7 @@
 
 | Claim | Evidence | Confidence | Caveat | Used by |
 | --- | --- | --- | --- | --- |
-| 配置源支持 endpoint 与 mirrors 且运行时优先读 WebUI 再兜底环境变量文件 | [config.py](../../watch/config.py) 与 [sources.py](../../watch/sources.py) 的 `load`、`build`；[test_config.py](../../tests/test_config.py) | 已确认 | `config.example.json` 仍存在未消费的旧示例键名 `fire_after`/`recover_after` | 配置源与降级页 |
+| 配置源支持 endpoint 与 mirrors 且运行时优先读 WebUI 再兜底环境变量文件 | [config.py](../../watch/config.py) 与 [sources.py](../../watch/sources.py) 的 `load`、`build`；[test_config.py](../../tests/test_config.py) | 已确认 | `config.example.json` 已与运行时键名对齐（2026-12-16 修正） | 配置源与降级页 |
 | 入口失联后仅借未超龄快照作诊断提示，标 `unknown=True` 且不判绿不告警 | [runner.py](../../watch/runner.py) 的 `_diagnose_entry_failure`；[test_runner.py](../../tests/test_runner.py) `EntryDownDiagnosisTest` | 已确认 | 需部署侧先成功拉取至少一次健康快照才可用 | 主流程 Step 1；配置源与降级页 |
 | 10 项探针分快慢双锁与并发信号量运行，手动 `/线路 测` 禁用整包核对，慢下载期间配置变化不污染新调度 | [probes.py](../../watch/probes.py)、[runner.py](../../watch/runner.py) 的 `_slow_round`（`allow_heavy=False`）；[test_probes.py](../../tests/test_probes.py) | 已确认 | 分块与一致性基线依赖过半数有效清单 | 主流程 Step 2；探针与轮转页 |
 | 每个接收者发送前重检静音与恢复，QQ 官方只记 `submitted` 并绑定 `/线路 通知` 查看者与管理员 `/线路 确认` | [main.py](../../main.py) 的 `_flush_outbox`、`_discard_stale`、`_pending_notification`、`_confirm_notification`；[test_delivery.py](../../tests/test_delivery.py)、[test_qq_official.py](../../tests/test_qq_official.py) | 已确认 | 离线使用 `astrbot_stub`，真实官方配额需部署验收 | 主流程 Step 3–4；告警与投递页 |

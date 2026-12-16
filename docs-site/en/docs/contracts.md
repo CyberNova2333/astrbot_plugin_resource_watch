@@ -32,7 +32,7 @@ Because untrusted mirror configs and shared chat rooms can inject malicious URLs
 ## Upstream JSON Contracts & Extension Interfaces
 
 - **Endpoint JSON (`watch/discovery.py`)**: Requires `mirrors[]` (each with `base`). Optional sections `settings.min_speed_kbps`, `client.version`, `proxy.base`, and `watch: {"version_files": [...], "packages": {...}}` progressively unlock extra probes.
-- **`manifest.json`**: Each file entry needs positive integers `size`, `chunk_size`, and `chunks` containing `ceil(size / chunk_size)` 32-hex MD5 strings.
+- **`manifest.json`**: The top-level object is a `file name -> entry` map (no `files` wrapper is supported). Each entry needs positive integers `size`, `chunk_size`, and `chunks` containing `ceil(size / chunk_size)` 32-hex MD5 strings; file names must be safe relative paths (no `..` segments, `?`, `#`, backslash, or control characters).
 - **Pluggable `Source` (`watch/sources.py`)**: Subclass `Source`, return `(ProbeResult, Discovered)` from `discover(client)`, and register its type in `sources.build()`. Probes and `AlertState` require zero changes.
 - **HTTP Abstraction (`watch/http.py`)**: `Monitor` depends only on `HttpClient.fetch()` and `HttpClient.digest()`, allowing offline `FakeClient` test doubles in `tests/fakes.py`.
 

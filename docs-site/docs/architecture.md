@@ -71,5 +71,5 @@ python3 -m compileall -q tools watch main.py
 | 历史写法 / 样例残留 | 现行契约写法 | 迁移说明 |
 | --- | --- | --- |
 | 顶层平铺 `entry_url` / `entry_urls` | 仍兼容；新写法推荐 `source: { "type": "endpoint", "urls": [...] }` | 若同时存在 `entry_url` 与 `mirrors`，运行时会优先消费 `entry_url` |
-| `alert.fire_after: [2, 3]`、`alert.recover_after: 2`（见于 `config.example.json`） | `alert.fire_after_failures: 2`、`alert.fire_window: 3`、`alert.recover_after_successes: 2` | 运行期与 `_conf_schema.json` 只读取后三个分拆整型键；务必把样例里的数组形式改写成现行键名 |
-| `command` 白名单缺省配置 | 显式确认 `notify.sessions` / `command.allow_sessions` 完整 UMO | `allow_sessions` 仅开放查询权限而不触发告警订阅；QQ 官方管理员必须填写用户 OpenID |
+| 历史配置里的 `alert.fire_after: [2, 3]`、`alert.recover_after: 2` 旧例键 | `alert.fire_after_failures: 2`、`alert.fire_window: 3`、`alert.recover_after_successes: 2` | 运行期与 `_conf_schema.json` 只读取后三个分拆整型键；`config.example.json` 已对齐现行键名，沿用历史本地配置时请改写 |
+| `command` 白名单缺省配置 | 显式确认 `notify.sessions` / `command.allow_sessions` 完整 UMO | `allow_sessions` 额外放行 `/线路` 命令（仍受管理员开关与冷却约束），不订阅告警；QQ 官方管理员必须填写用户 OpenID |
