@@ -37,7 +37,7 @@
     play.textContent = timer === null ? label('播放', 'Play') : label('暂停', 'Pause');
     play.setAttribute('aria-pressed', String(timer !== null));
     language.textContent = english() ? '简体中文' : 'English';
-    document.querySelector('#docs-link').href = 'https://docs.cbnv.me/astrbot-resource-monitor/' + (english() ? 'en/docs/' : 'docs/');
+    document.querySelector('#docs-link').href = 'https://docs.cbnv.me/astrbot_plugin_resource_watch/' + (english() ? 'en/docs/' : 'docs/');
     announcement.textContent = label('样例步骤 ', 'Sample step ') + (stepIndex + 1) + ' / ' + currentSteps.length
       + (timer === null ? label(' · 已暂停', ' · Paused') : label(' · 回放中', ' · Playing'));
     root.dataset.scenario = scenarios[scenarioIndex].dataset.scenarioPanel;

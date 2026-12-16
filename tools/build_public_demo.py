@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 from demo.generate import deny_network, generate_sync
 
 SITE = "https://astrbot-resource-monitor.cbnv.me/"
-DOCS = "https://docs.cbnv.me/astrbot-resource-monitor/"
+DOCS = "https://docs.cbnv.me/astrbot_plugin_resource_watch/"
 REPOSITORY = "https://github.com/CyberNova2333/astrbot_plugin_resource_watch"
 CNAME = "astrbot-resource-monitor.cbnv.me\n"
 CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"

@@ -113,7 +113,7 @@ try {
         row.checks.push('previous/next/play/pause/reset');
         await page.locator('#language').click();
         assert.equal(await page.locator('html').getAttribute('lang'),'en');
-        assert.equal(await page.locator('#docs-link').getAttribute('href'),'https://docs.cbnv.me/astrbot-resource-monitor/en/docs/');
+        assert.equal(await page.locator('#docs-link').getAttribute('href'),'https://docs.cbnv.me/astrbot_plugin_resource_watch/en/docs/');
         assert(await page.locator('h1 .en').isVisible());
         await page.locator('#language').click();
         await page.locator('.scenario.is-active [data-select-step="2"]').click();

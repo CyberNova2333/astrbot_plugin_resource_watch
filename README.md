@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://astrbot-resource-monitor.cbnv.me/">离线回放 Demo</a> · <a href="https://docs.cbnv.me/astrbot-resource-monitor/">在线文档站</a> · <a href="repo-docs/README.md">源码与架构指南</a>
+  <a href="https://astrbot-resource-monitor.cbnv.me/">离线回放 Demo</a> · <a href="https://docs.cbnv.me/astrbot_plugin_resource_watch/">在线文档站</a> · <a href="repo-docs/README.md">源码与架构指南</a>
 </p>
 
 **面向 AstrBot 的定时资源分发线路探测插件**：按目标客户端一致的内容与协议口径巡检外部配置入口、资源清单、HTTP `Range` 分片、MD5 校验和、热更版本包与 HTTPS 证书到期天数，经由多轮防抖抑制与持久化队列向聊天会话推送告警；插件严格只读、仅连接已校验公网地址，不自动修改配置也不采集宿主机 CPU/内存指标。
@@ -95,7 +95,7 @@ python3 -m unittest discover -s tests -t . -v
 
 ## 许可与安全规范
 
-**文档独立许可：** `docs-site/` 与 `repo-docs/` 中纳入官方文档站的原创文档内容，在保留原有效许可的同时，另行依据 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供，计划通过 [统一文档站](https://docs.cbnv.me/astrbot-resource-monitor/) 集中发布；不扩展至软件代码、第三方材料或独立资产，不撤销既有许可。边界见 [ASSETS_LICENSES.md](ASSETS_LICENSES.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
+**文档独立许可：** `docs-site/` 与 `repo-docs/` 中纳入官方文档站的原创文档内容，在保留原有效许可的同时，另行依据 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供，计划通过 [统一文档站](https://docs.cbnv.me/astrbot_plugin_resource_watch/) 集中发布；不扩展至软件代码、第三方材料或独立资产，不撤销既有许可。边界见 [ASSETS_LICENSES.md](ASSETS_LICENSES.md) 和 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 - **开源协议与组合兼容**：本插件源码（含独立无框架依赖的 `watch/` 判据与探针层）依据 [GNU Lesser General Public License v3.0](LICENSE)（`LGPL-3.0-only`）授权分发，并在 [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) 随附所引用的完整 GNU GPLv3 原文。当本插件加载进 [AstrBot](https://astrbot.app/)（`AGPL-3.0`）宿主同进程运行并对外提供服务时，运行组合体仍须遵守 `AstrBot` 自身的 `AGPL-3.0` 义务；请长期保留 `runtime.state_dir` 以避免重启后丢失待发通知和静音状态。**不溯及既往**：2026-12-15 之前的提交与发行物仍按其获得时的 `AGPL-3.0` 及当时附加条款继续有效，本次许可切换仅对之后的版本适用。
 - **零端点防泄漏原则**：仓库不随源码分发任何真实入口、线路域名、会话 ID 或访问令牌，文档与样例统一使用 RFC 6761 保留域名 `example.test`。

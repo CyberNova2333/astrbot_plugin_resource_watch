@@ -1,6 +1,6 @@
 # 公开离线回放：从固定输入到告警文本
 
-[公开回放](https://astrbot-resource-monitor.cbnv.me/) 展示真实 Python 判据如何从固定样例得到窗口、抑制、静音与恢复结论。所有结果在构建时生成；浏览器只选择和播放已经生成的步骤，不访问样例地址、不实时监控，也不发送通知。它不替代 [AstrBot 部署与配置说明](https://docs.cbnv.me/astrbot-resource-monitor/docs/)。
+[公开回放](https://astrbot-resource-monitor.cbnv.me/) 展示真实 Python 判据如何从固定样例得到窗口、抑制、静音与恢复结论。所有结果在构建时生成；浏览器只选择和播放已经生成的步骤，不访问样例地址、不实时监控，也不发送通知。它不替代 [AstrBot 部署与配置说明](https://docs.cbnv.me/astrbot_plugin_resource_watch/docs/)。
 
 ## 一次回放怎样产生
 

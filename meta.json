@@ -14,7 +14,7 @@
   "order": 10,
   "repository": "https://github.com/CyberNova2333/astrbot_plugin_resource_watch",
   "homepage": "https://astrbot-resource-monitor.cbnv.me",
-  "docsUrl": "https://docs.cbnv.me/astrbot-resource-monitor/",
+  "docsUrl": "https://docs.cbnv.me/astrbot_plugin_resource_watch/",
   "license": "LGPL-3.0-only",
   "primaryLanguage": "Python",
   "techStack": [
@@ -70,5 +70,5 @@
     "zh": "离线回放：线路检查与告警",
     "en": "Offline replay: checks and alerts"
   },
-  "architectureUrl": "https://docs.cbnv.me/astrbot-resource-monitor/diagrams/monitor-architecture.html"
+  "architectureUrl": "https://docs.cbnv.me/astrbot_plugin_resource_watch/diagrams/monitor-architecture.html"
 }

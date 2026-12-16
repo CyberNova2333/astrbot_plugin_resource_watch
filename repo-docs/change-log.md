@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-16：中央文档站登记新仓库名并迁移 slug
+
+- 触发：GitHub 仓库改名为 `astrbot_plugin_resource_watch` 后，中央文档仓 `cybernova-docs` 的 `projects` 清单仍登记旧 slug/repository，导致中央发布工作流在来源可见性校验处报 `unexpected source visibility: CyberNova2333/astrbot-resource-monitor` 并阻塞所有来源仓库的发布回执；来源仓库固定的中央工作流 SHA 也早于新项目登记，通知任务读线上清单时因旧登记表缺新项目而持续重试失败。
+- 中央修复（`cybernova-docs` 提交 `c61d02a`）：`projects.json` 登记 `astrbot_plugin_resource_watch`；契约 `SLUG` 允许下划线（AstrBot 插件仓名约定）；新增显式一次性 slug 迁移（读取已发布旧清单/旧来源指针时等价转换，不批准旧 slug 新上传）；`snapshots.json` 移除旧 slug 种子条目；补测并通过 40 项单测、8 项 JS 测试与 `--validate-only`。
+- 本仓同步：`docs-pages.yml` 的中央复用工作流固定 SHA 更新到 `c61d02a`；文档站公开路径随中央 slug 规则改为 `https://docs.cbnv.me/astrbot_plugin_resource_watch/`（README 双语、ASSETS_LICENSES、meta.json、demo 链接与 `tools/build_public_demo.py`、对应演示测试同步）；回放演示域名 `astrbot-resource-monitor.cbnv.me` 保持不变。
+- 验证：文档站构建、演示构建测试、地址守卫、分支卫生、compileall、单元测试与 repo-docs 校验通过；其余来源仓库的中央工作流固定 SHA 随后统一更新以恢复发布回执。
+
+Synced through a8e2c73f25eda95f225f1778cf6ee207df849d39（文档站迁移随后续提交落地）
+
 ## 2026-12-16：新增发版 Release 工作流（按输入自动同步版本）
 
 - 触发：插件市场（官方源与社区源）会扫描仓库的 GitHub Release 作为版本来源，CI 需要提供统一发版入口；用户要求手动触发时以 Action 输入框的版本号为准，任何合法语义化版本一律放行。

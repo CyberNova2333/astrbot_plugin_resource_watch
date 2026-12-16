@@ -103,7 +103,7 @@
 
 - **材料与边界 / Materials and scope**：`docs-site/` 中实际纳入官方文档站的原创文档表达（含由 `docs/`、`repo-docs/` 等来源引入的原创正文，以及其编译后的等同表达）；软件代码及代码示例、构建脚本、配置、主题组件、第三方材料、字体及项目标识等继续依各自适用许可。
 - **许可证 / License**：保留原有效许可；另行适用非排他性的 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 授权。该授权不撤销、替代或限制此前已经有效授予的任何许可，也不改变项目源码的 `LGPL-3.0-only` 许可边界或第三方字体/前端库原有许可。
-- **发布边界 / Publication**：统一文档站计划发布于 https://docs.cbnv.me/astrbot-resource-monitor/；文档源码仍在本项目维护，中央仓库仅聚合经批准的编译产物。
+- **发布边界 / Publication**：统一文档站计划发布于 https://docs.cbnv.me/astrbot_plugin_resource_watch/；文档源码仍在本项目维护，中央仓库仅聚合经批准的编译产物。
 
 ---
 

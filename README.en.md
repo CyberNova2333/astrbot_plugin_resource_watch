@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://astrbot-resource-monitor.cbnv.me/replay/en/">Offline Replay Demo</a> · <a href="https://docs.cbnv.me/astrbot-resource-monitor/en/">Online Docs</a> · <a href="repo-docs/README.md">Engineering Guide (zh)</a>
+  <a href="https://astrbot-resource-monitor.cbnv.me/replay/en/">Offline Replay Demo</a> · <a href="https://docs.cbnv.me/astrbot_plugin_resource_watch/en/">Online Docs</a> · <a href="repo-docs/README.md">Engineering Guide (zh)</a>
 </p>
 
 **A scheduled resource-distribution route probe plugin for AstrBot**: it verifies remote config entrypoints, asset manifests, HTTP `Range` slices, MD5 checksums, hot-update archives, and TLS certificate expiration using the same rules as distribution clients, then delivers debounced alerts through a persistent outbox. The plugin is strictly read-only, pins connections to public IPs only, never alters upstream configs, and does not collect host CPU or memory telemetry.
@@ -95,7 +95,7 @@ Fill in `entry_url` (or `mirrors`) and target `notify.sessions` UMOs inside Astr
 
 ## License & Safety Rules
 
-**Documentation licensing:** Original documentation in `docs-site/` and `repo-docs/` published to the documentation site is additionally licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (planned [central documentation site](https://docs.cbnv.me/astrbot-resource-monitor/)); it does not extend to software code, third-party materials or standalone assets and revokes no existing license. See [ASSETS_LICENSES.md](ASSETS_LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+**Documentation licensing:** Original documentation in `docs-site/` and `repo-docs/` published to the documentation site is additionally licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) (planned [central documentation site](https://docs.cbnv.me/astrbot_plugin_resource_watch/)); it does not extend to software code, third-party materials or standalone assets and revokes no existing license. See [ASSETS_LICENSES.md](ASSETS_LICENSES.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 - **License & Host Compatibility**: First-party plugin source code (including the standalone, framework-independent `watch/` layer) is licensed under the [GNU Lesser General Public License v3.0](LICENSE) (`LGPL-3.0-only`), accompanied by the full GNU GPLv3 text incorporated by reference at [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt). When this plugin is loaded in-process inside an [AstrBot](https://astrbot.app/) (`AGPL-3.0`) host to serve users over a network, the combined running system remains subject to `AstrBot`'s own `AGPL-3.0` obligations. Persist `runtime.state_dir` across restarts to retain deduplication windows and mute state.
 - **Endpoint Hygiene**: Zero real endpoints, group IDs, or tokens are distributed; examples exclusively use RFC 6761 `example.test`.

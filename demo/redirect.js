@@ -3,7 +3,7 @@
   const canonical = document.querySelector('link[rel="canonical"]');
   if (!canonical) return;
   const target = new URL(canonical.href);
-  if (target.origin !== 'https://docs.cbnv.me' || !target.pathname.startsWith('/astrbot-resource-monitor/')) return;
+  if (target.origin !== 'https://docs.cbnv.me' || !target.pathname.startsWith('/astrbot_plugin_resource_watch/')) return;
   target.search = location.search;
   target.hash = location.hash;
   document.querySelector('#fallback').href = target.href;
