@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-16：新增发版 Release 工作流
+
+- 触发：插件市场（官方源与社区源）会扫描仓库的 GitHub Release 作为版本来源，CI 需要提供统一发版入口。
+- 变更：新增 `.github/workflows/release.yml`——push `v*` 标签或在 main 上手动触发（默认 `dry_run=true` 仅演练）；校验 `metadata.yaml` 的 `version` 与 `main.py` `@register` 版本参数一致且为语义化版本、标签不指向其它提交；复用地址守卫/离线测试/compileall 发布前检查；`git archive` 仅打包受跟踪文件为 `astrbot_plugin_resource_watch-<version>.zip` 并校验 ≤16MB 与必备文件（metadata/main/requirements/schema/LICENSE/licenses）；创建或更新 GitHub Release 并附 zip 与 `SHA256SUMS.txt`。
+- 文档：`CONTRIBUTING.md` §五 更新 CI 与发版说明（同时更正旧的 pytest 描述为 unittest，补上 aiohttp 连接层回归）。
+- 验证：YAML 解析通过；本地演练版本解析与 zip 打包校验通过（1.0.0 包 946KB）；地址守卫、分支卫生、compileall、测试、docs-site 构建与 repo-docs 校验通过。
+
+Synced through 61c1c57f98abf74cf28282713e769c61a6f4b2fb（发版工作流随后续提交落地）
+
 ## 2026-12-16：默认状态目录改为 AstrBot 插件数据目录
 
 - 触发：官方源审核拒绝——`watch/config.py` 的 `runtime.state_dir` 默认值为 `"data"`，状态写在 `data/watch-state.json`，未落在 `data/plugin_data/astrbot_plugin_resource_watch/` 下，不符合 AstrBot 插件数据目录约定，影响用户数据迁移与审计。

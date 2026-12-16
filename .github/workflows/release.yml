@@ -1,0 +1,310 @@
+name: 发版 Release
+
+# 插件市场（官方源与社区源）会扫描仓库的 GitHub Release 作为版本来源，
+# 因此发版统一走这条工作流：push `v*` 标签，或在 main 上手动触发。
+# 版本号唯一信源是 metadata.yaml 的 version（main.py @register 必须一致）。
+#
+# 发布动作只做三件事：校验、打 zip、创建/更新 GitHub Release。
+# 不提交、不改仓库内容；普通 push / PR 的检查仍由 main-checks.yml 负责。
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '本次发布版本（1.0.0 或 v1.0.0；留空使用所选 Git 标签或 metadata.yaml 的 version）'
+        required: false
+        type: string
+        default: ''
+      prerelease:
+        description: '标记为 Pre-release（版本号含 -rc/-beta 等后缀时自动启用）'
+        required: false
+        type: boolean
+        default: false
+      draft:
+        description: '以草稿形式创建 GitHub Release'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: '演练模式：只校验与打包，不创建 GitHub Release'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    name: 确定发行标签与构建提交
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+      is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
+    steps:
+      - name: 检出
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 解析版本并校验一致性
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          MARK_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          requested="${INPUT_TAG:-}"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ -z "$requested" ]; then
+            requested="$GITHUB_REF_NAME"
+          fi
+          requested="${requested#v}"
+          meta_version="$(python3 - <<'PY'
+          import re
+          text = open("metadata.yaml", encoding="utf-8").read()
+          m = re.search(r'^version:\s*"?([^"\s#]+)"?\s*$', text, re.M)
+          print(m.group(1) if m else "")
+          PY
+          )"
+          if [ -z "$meta_version" ]; then
+            echo "::error::metadata.yaml 缺少可解析的 version"
+            exit 1
+          fi
+          if [ -z "$requested" ]; then
+            requested="$meta_version"
+          fi
+          if [ "$requested" != "$meta_version" ]; then
+            echo "::error::请求的版本 $requested 与 metadata.yaml 的 version $meta_version 不一致；请先更新 metadata.yaml 与 main.py @register"
+            exit 1
+          fi
+          if ! printf '%s' "$meta_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::version 不符合语义化版本（如 1.0.0 或 1.0.0-rc.1）：$meta_version"
+            exit 1
+          fi
+          # main.py @register 的版本参数必须与 metadata.yaml 一致（AstrBot 运行时显示它）。
+          python3 - "$meta_version" <<'PY'
+          import re, sys
+          expected = sys.argv[1]
+          text = open("main.py", encoding="utf-8").read()
+          m = re.search(r"@register\((.*?)\)\s*\nclass ", text, re.S)
+          if not m:
+              raise SystemExit("main.py 找不到 @register 调用")
+          quoted = re.findall(r'"([^"]*)"', m.group(1))
+          if not quoted or quoted[-1] != expected:
+              raise SystemExit("main.py @register 的版本 %r 与 metadata.yaml 的 %r 不一致" % (quoted[-1] if quoted else None, expected))
+          PY
+          tag="v$meta_version"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::标签 $GITHUB_REF_NAME 与 metadata.yaml 的 version 不符（期望 $tag）"
+            exit 1
+          fi
+          if git show-ref --verify --quiet "refs/tags/$tag" &&
+             [ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$(git rev-parse HEAD)" ]; then
+            echo "::error::标签 $tag 已指向其它提交；请检出该标签的提交再重跑"
+            exit 1
+          fi
+          prerelease=false
+          if [[ "${meta_version%%+*}" == *-* || "$MARK_PRERELEASE" == "true" ]]; then
+            prerelease=true
+          fi
+          printf 'version=%s\ntag=%s\nis_prerelease=%s\n' "$meta_version" "$tag" "$prerelease" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release Metadata"
+            echo ""
+            echo "- **Version**: \`$meta_version\`"
+            echo "- **Tag**: \`$tag\`"
+            echo "- **Commit**: \`$(git rev-parse HEAD)\`"
+            echo "- **Prerelease**: \`$prerelease\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    name: 发布前检查
+    needs: metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 装 Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+
+      - name: 地址守卫（地址/凭证不入库）
+        run: python3 -B tools/check-no-endpoints.py --verbose
+
+      - name: 判据层测试（离线）
+        run: python3 -B -m unittest discover -s tests -t . -v
+
+      - name: 语法
+        run: python3 -B -m compileall -q tools watch main.py
+
+  build:
+    name: 打包插件 zip
+    needs: [metadata, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      zip_name: ${{ steps.pack.outputs.zip_name }}
+    steps:
+      - name: 检出
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 打包（仅受跟踪文件）并校验
+        id: pack
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          name="astrbot_plugin_resource_watch-${VERSION}.zip"
+          git archive --format=zip --prefix=astrbot_plugin_resource_watch/ -o "dist/$name" HEAD
+          size="$(stat -c%s "dist/$name")"
+          limit=$((16 * 1024 * 1024))
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error::插件 zip 超过市场 16MB 上限：$size 字节"
+            exit 1
+          fi
+          # 必备文件与许可原文必须在包里（市场安装与许可审计依赖它们）。
+          for required in metadata.yaml main.py requirements.txt _conf_schema.json LICENSE licenses/GPL-3.0.txt; do
+            unzip -l "dist/$name" | grep -q "astrbot_plugin_resource_watch/$required" || {
+              echo "::error::插件包缺少必需文件：$required"; exit 1; }
+          done
+          (cd dist && sha256sum "$name" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          printf 'zip_name=%s\n' "$name" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Plugin Package"
+            echo ""
+            echo "- **File**: \`$name\`"
+            echo "- **Size**: $size bytes"
+            echo ""
+            echo '```text'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin-package
+          path: dist/
+          retention-days: 14
+
+  publish-release:
+    name: 发布 GitHub Release
+    needs: [metadata, build]
+    if: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ needs.metadata.outputs.tag }}
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - name: 检出本次构建提交
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: 下载构建产物
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin-package
+          path: dist
+
+      - name: 重新校验包与校验和
+        env:
+          VERSION: ${{ needs.metadata.outputs.version }}
+          TAG: ${{ needs.metadata.outputs.tag }}
+          ZIP_NAME: ${{ needs.build.outputs.zip_name }}
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          SIZE="$(stat -c%s "dist/$ZIP_NAME")"
+          SHA_TABLE="$(cat dist/SHA256SUMS.txt)"
+          cat > release-notes.md <<EOF
+          ## AstrBot Resource Monitor ${TAG}
+
+          面向 AstrBot 的资源分发线路监控插件：按客户端的判据探线路，把「用户装不上、但没人报」的静默故障喊出来。
+
+          ### 安装
+
+          - **插件市场**：在 AstrBot WebUI 的插件市场搜索「资源分发线路监控」（插件 ID：\`CyberNova2333/astrbot_plugin_resource_watch\`）安装；也可在已安装页点右下角「安装插件（+）」→ 从链接安装：\`https://github.com/CyberNova2333/astrbot_plugin_resource_watch\`。
+          - **离线安装**：下载本 Release 的 \`${ZIP_NAME}\`，在 WebUI「安装插件（+）」→ 从文件安装。
+          - **依赖**：AstrBot 3.5 及以上；运行期依赖 \`aiohttp>=3.8\`（宿主环境自带，安装时不会强改宿主依赖）。
+          - 安装后需在插件配置中填写 \`entry_url\`（或 \`mirrors\`）与 \`notify.sessions\`；未配置时插件按设计拒绝开始探测，并在日志中给出指引。状态默认保存在 \`data/plugin_data/astrbot_plugin_resource_watch/watch-state.json\`。
+
+          ### 发行资产
+
+          | 文件 | 说明 |
+          | :--- | :--- |
+          | \`${ZIP_NAME}\` | 插件包（仅受跟踪文件；解压到 AstrBot 的 \`data/plugins/\` 亦可） |
+          | \`SHA256SUMS.txt\` | 包的 SHA-256 校验和 |
+
+          \`\`\`text
+          ${SHA_TABLE}
+          \`\`\`
+
+          ### 校验与许可
+
+          - 包大小：${SIZE} 字节（低于插件市场 16MB 上限）。
+          - 本插件源码依据 GNU LGPLv3（\`LGPL-3.0-only\`）授权分发，随包附 \`LICENSE\` 与 \`licenses/GPL-3.0.txt\`；加载进 AstrBot（\`AGPL-3.0\`）宿主同进程运行时，运行组合体仍须遵守 AstrBot 自身的 \`AGPL-3.0\` 义务。
+          - 文档、命令与验证方式见仓库 \`README.md\` 与 \`CONTRIBUTING.md\`。
+          EOF
+          {
+            echo "### Release Summary (${TAG})"
+            echo ""
+            echo "- **Version**: \`${VERSION}\`"
+            echo "- **Prerelease**: \`${{ needs.metadata.outputs.is_prerelease }}\`"
+            echo ""
+            echo '```text'
+            cat dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 创建或更新 GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.metadata.outputs.tag }}
+          IS_PRE: ${{ needs.metadata.outputs.is_prerelease }}
+          IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && inputs.draft || false }}
+        run: |
+          set -euo pipefail
+          commit="$(git rev-parse HEAD)"
+          ref="refs/tags/$TAG"
+          remote_ref="$(git ls-remote --refs origin "$ref")"
+          if [ -z "$remote_ref" ]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$commit" > /dev/null
+          fi
+          git fetch --quiet --no-tags origin "$ref"
+          if [ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$commit" ]; then
+            echo "::error::标签 $TAG 未指向本次构建的提交 $commit"
+            exit 1
+          fi
+          flags=(--title "AstrBot Resource Monitor ${TAG}" --notes-file release-notes.md
+                 "--prerelease=$IS_PRE" "--draft=$IS_DRAFT" --target "$commit" --verify-tag)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" "${flags[@]}"
+          else
+            gh release create "$TAG" dist/* "${flags[@]}"
+          fi
