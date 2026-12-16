@@ -33,6 +33,12 @@ class LocalConfigTest(unittest.TestCase):
         cfg = from_mapping(BASE)
         self.assertEqual(cfg.schedule.interval_fast_seconds, 300)
         self.assertEqual(cfg.alert.fire_after_failures, 2)
+        # 默认状态目录落在 AstrBot 约定的插件数据目录下（迁移与审计要求）。
+        self.assertEqual(cfg.runtime.state_dir,
+                         "data/plugin_data/astrbot_plugin_resource_watch")
+        self.assertEqual(cfg.state_path,
+                         os.path.join("data/plugin_data/astrbot_plugin_resource_watch",
+                                      "watch-state.json"))
         # 静音命令的管理员开关只在 command 段——alert 段不再有重复的死开关。
         self.assertFalse(hasattr(cfg.alert, "mute_command_admin_only"))
         # 被监控方的阈值一个都不该在这里出现

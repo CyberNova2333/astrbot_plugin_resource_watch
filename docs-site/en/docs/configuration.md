@@ -47,7 +47,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | `command.privileged_admin_only` | `true` | Boolean | Restrict `/线路 静音` & `/线路 取消静音` to admins (`/线路 确认` is always admin-only) |
 | `command.cooldown_seconds` | `60` | `>= 0` sec | Shared cooldown across heavy network commands (`"heavy"` lock key) |
 | `runtime.user_agent` | `"resource-watch/1.0"` | Non-empty string | Intentionally distinct from client UA so CDN logs exclude monitor traffic from install stats |
-| `runtime.state_dir` | `"data"` | Directory path | Stores `<state_dir>/watch-state.json` (alert state, 7-day coverage, outbox) |
+| `runtime.state_dir` | `"data/plugin_data/astrbot_plugin_resource_watch"` | Directory path | Stores `<state_dir>/watch-state.json` (alert state, 7-day coverage, outbox); defaults to AstrBot's per-plugin data directory for migration and auditing |
 | `runtime.http_timeout_seconds` | `30.0` | `>= 5.0` sec | Request + redirect total timeout for small payloads (streaming digest uses min `1800s`) |
 | `runtime.max_body_bytes` | `4194304` | `>= 65536` bytes (cap `64 MiB`) | Buffered `fetch()` limit (4 MiB default; 64 MiB hard cap cannot be raised remotely) |
 

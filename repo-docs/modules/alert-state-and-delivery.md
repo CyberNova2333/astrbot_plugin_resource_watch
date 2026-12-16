@@ -18,7 +18,7 @@
 运维调线时可执行 `/线路 静音 <时长>` 挂起通知投递，底层直接与 `AlertState` 和持久化文件交互（参见 [store.py](../../watch/store.py)）：
 
 1. **静音不消耗资格**：如果在静音期间某条故障刚刚攒够失败窗口变成 `FIRING`，它暂不发 `fire` 也不把 `has_notified` 置为真；只要静音结束后故障仍在，就会立刻补发首次通知。若一条**已经发过通知**的故障在静音期间彻底恢复，系统会记录 `pending_recovery_since` 与持续时长，等解除静音后的首次巡检通过 `AlertState._drain_recoveries` 补发恢复报告。
-2. **先落盘后发送**：`AlertState`、配置快照年龄、`Rotation` 覆盖游标和待投递 `outbox` 一并写入 `<state_dir>/watch-state.json`（参见 [main.py](../../main.py) 的 `_persist` 与 `_restore`）。入队后如果写入磁盘失败，主循环会保留队列并在下一轮重试保存，而不先发消息却把状态丢在内存里。
+2. **先落盘后发送**：`AlertState`、配置快照年龄、`Rotation` 覆盖游标和待投递 `outbox` 一并写入 `<state_dir>/watch-state.json`（默认 `data/plugin_data/astrbot_plugin_resource_watch/watch-state.json`，即 AstrBot 约定的插件数据目录；参见 [main.py](../../main.py) 的 `_persist` 与 `_restore`）。入队后如果写入磁盘失败，主循环会保留队列并在下一轮重试保存，而不先发消息却把状态丢在内存里。
 
 ## 逐接收者复核与 QQ 官方人工确认
 

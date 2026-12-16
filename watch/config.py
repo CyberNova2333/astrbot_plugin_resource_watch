@@ -81,11 +81,16 @@ class DegradedConfig:
     probe_with_stale_config: bool = True
 
 
+# AstrBot 约定的插件数据目录：默认状态落在 data/plugin_data/<插件名>/ 下，
+# 便于宿主的数据迁移与审计；用户显式配置的 state_dir 仍优先于该默认值。
+DEFAULT_STATE_DIR = "data/plugin_data/astrbot_plugin_resource_watch"
+
+
 @dataclass
 class RuntimeConfig:
     # 刻意与客户端不同：混在一起的话，日志里监控流量与用户流量就分不开了。
     user_agent: str = "resource-watch/1.0"
-    state_dir: str = "data"
+    state_dir: str = DEFAULT_STATE_DIR
     http_timeout_seconds: float = 30.0
     max_body_bytes: int = 4 * 1024 * 1024      # 配置/清单类响应的上限
 
@@ -400,7 +405,7 @@ def from_mapping(data: dict) -> LocalConfig:
         ),
         runtime=RuntimeConfig(
             user_agent=_str(rt_raw, "user_agent", "resource-watch/1.0") or "resource-watch/1.0",
-            state_dir=_str(rt_raw, "state_dir", "data") or "data",
+            state_dir=_str(rt_raw, "state_dir", DEFAULT_STATE_DIR) or DEFAULT_STATE_DIR,
             http_timeout_seconds=max(5.0, _float(rt_raw, "http_timeout_seconds", 30.0)),
             max_body_bytes=max(64 * 1024, _int(rt_raw, "max_body_bytes", 4 * 1024 * 1024)),
         ),

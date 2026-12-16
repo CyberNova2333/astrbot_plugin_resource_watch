@@ -131,8 +131,8 @@
       "state_dir": {
         "description": "状态目录",
         "type": "string",
-        "hint": "故障状态机落盘的地方。不落盘的话 bot 一重启就会把所有故障当成新故障重报一遍。",
-        "default": "data"
+        "hint": "故障状态机落盘的地方（<state_dir>/watch-state.json）。默认 data/plugin_data/astrbot_plugin_resource_watch（AstrBot 约定的插件数据目录，便于数据迁移与审计）。不落盘的话 bot 一重启就会把所有故障当成新故障重报一遍。",
+        "default": "data/plugin_data/astrbot_plugin_resource_watch"
       },
       "http_timeout_seconds": {
         "description": "HTTP 超时（秒）",

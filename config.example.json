@@ -61,7 +61,7 @@
   "runtime": {
     "comment": "user_agent 刻意与客户端不同：混在一起的话，CDN 日志里监控流量和用户流量就分不开，以后想按 UA 统计装机量会废掉。state_dir 存故障状态机——不落盘的话 bot 一重启会把所有故障当成新故障重报一遍，那是告警疲劳最常见的来源。",
     "user_agent": "resource-watch/1.0",
-    "state_dir": "data/",
+    "state_dir": "data/plugin_data/astrbot_plugin_resource_watch/",
     "http_timeout_seconds": 30
   }
 }

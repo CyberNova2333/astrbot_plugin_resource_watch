@@ -52,7 +52,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | `command.privileged_admin_only` | `true` | 布尔值 | 控制 `/线路 静音` 与 `/线路 取消静音` 是否仅限管理员执行（注：`/线路 确认` 始终仅限管理员） |
 | `command.cooldown_seconds` | `60` | `>= 0`（秒） | 重命令全局共享冷却时间，防止连续切换重命令放大镜像流量 |
 | `runtime.user_agent` | `"resource-watch/1.0"` | 非空字符串 | 故意区别于真实客户端 UA，避免在 CDN 访问日志里污染客户端安装量统计 |
-| `runtime.state_dir` | `"data"` | 目录路径 | 保存 `<state_dir>/watch-state.json`（故障窗口、覆盖游标与未发队列） |
+| `runtime.state_dir` | `"data/plugin_data/astrbot_plugin_resource_watch"` | 目录路径 | 保存 `<state_dir>/watch-state.json`（故障窗口、覆盖游标与未发队列）；默认在 AstrBot 约定的插件数据目录下，便于迁移与审计 |
 | `runtime.http_timeout_seconds` | `30.0` | `>= 5.0`（秒） | 常规配置/清单/分块请求与重定向总时限（流式整包上限另有 1800s 保护） |
 | `runtime.max_body_bytes` | `4194304` | `>= 65536`（字节，硬上限 `64 MiB`） | 单次缓冲响应上限（默认 4 MiB），任何清单都无法抬高 64 MiB 硬上限 |
 

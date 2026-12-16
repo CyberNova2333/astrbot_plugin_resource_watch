@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-16：默认状态目录改为 AstrBot 插件数据目录
+
+- 触发：官方源审核拒绝——`watch/config.py` 的 `runtime.state_dir` 默认值为 `"data"`，状态写在 `data/watch-state.json`，未落在 `data/plugin_data/astrbot_plugin_resource_watch/` 下，不符合 AstrBot 插件数据目录约定，影响用户数据迁移与审计。
+- 变更：`watch/config.py` 新增单源常量 `DEFAULT_STATE_DIR = "data/plugin_data/astrbot_plugin_resource_watch"`，`RuntimeConfig.state_dir` 与解析默认值同改此路径（`state_path` 随之变为 `data/plugin_data/astrbot_plugin_resource_watch/watch-state.json`，`store.save_text` 会自动创建多级目录）；用户显式配置的 `state_dir` 仍优先。`_conf_schema.json` 的默认值与提示、`config.example.json`、docs-site 中英配置矩阵、repo-docs 投递页同步更新；`tests/test_config.py` 断言新的默认目录与状态文件路径。
+- 类似问题排查：插件运行期唯一写盘点是 `<state_dir>/watch-state.json`（`store.save_text`/`load_json`），无其它越界落盘（`RESOURCE_WATCH_CONFIG` 只读、无日志文件/临时文件落盘）；`data/plugin_data` 目录由写盘时自动创建；文档站域名/路径不受影响。已有的旧默认部署升级后若未显式配置 `state_dir`，状态文件位置随默认值迁移（旧 `data/watch-state.json` 可手动移入新目录或显式配置旧路径）。
+- 验证：地址守卫、分支卫生、compileall、docs-site 测试与构建、repo-docs 校验通过；单元测试全绿。
+
+Synced through 6b405323ff739c7f6d3efd5d1fb364895fb3dd73（状态目录变更随后续提交落地）
+
 ## 2026-12-16：版本号升为 1.0.0
 
 - 触发：插件市场提交反馈——`0.1.0` 版本号已使用过（平台要求版本号不可复用，即使旧版本已删除或撤回），建议直接改为 `1.0.0`。
