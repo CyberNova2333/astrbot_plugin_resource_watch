@@ -55,7 +55,7 @@ features:
 ## 本地快速检验
 
 ```sh
-# 1. 在仓库根目录运行离线单元测试（共 252 项；系统 Python 未装 aiohttp 时跳过 5 项连接边界测试）
+# 1. 在仓库根目录运行离线单元测试（共 296 项；系统 Python 未装 aiohttp 时跳过 5 项连接边界测试）
 python3 -m unittest discover -s tests -t . -v
 
 # 2. 运行地址与凭证防泄漏扫描

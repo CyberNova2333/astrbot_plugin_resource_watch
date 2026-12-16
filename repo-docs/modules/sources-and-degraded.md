@@ -14,7 +14,7 @@
 | 本地插件配置 | 配置源入口、通知会话、静音开关与运行开关 | AstrBot 面板配置或本地配置文件 | 否 |
 | 线上配置与线路清单 | `mirrors`、`settings`、`watch`、各线路清单及分块 MD5 | 配置源地址与各镜像服务器 | 否 |
 
-加载入口优先读取 AstrBot WebUI 传入的配置字典；当面板未配置有效源、或加载触发 `ConfigError` 时，插件会按环境变量 `RESOURCE_WATCH_CONFIG`（或回退路径）读取部署侧 JSON 文件（参见 [config.py](../../watch/config.py) 的 `load`）。示例配置见仓库根目录样例，其中包含占位域名 `example.test`。需特别注意字段命名迁移：当前运行时与 WebUI 模式文件 `_conf_schema.json` 使用 `alert.fire_after_failures`、`alert.fire_window` 与 `alert.recover_after_successes`，而根目录历史样例 `config.example.json` 仍写有旧示例键 `fire_after` 与 `recover_after`，运行时不会读取那两个旧示例键。
+加载入口优先读取 AstrBot WebUI 传入的配置字典；当面板未配置有效源、或加载触发 `ConfigError` 时，插件会按环境变量 `RESOURCE_WATCH_CONFIG`（或回退路径）读取部署侧 JSON 文件（参见 [config.py](../../watch/config.py) 的 `load`）。示例配置见仓库根目录样例，其中包含占位域名 `example.test`。字段命名以运行时与 `_conf_schema.json` 读取的 `alert.fire_after_failures`、`alert.fire_window` 与 `alert.recover_after_successes` 为准——根目录 `config.example.json` 已与这三个键对齐（2026-12-16 修正），可直接复用；若沿用历史本地配置中的旧例键 `fire_after`/`recover_after`，运行时不会读取，请按现行键名改写。
 
 ## 两种配置源模式与适配扩展
 

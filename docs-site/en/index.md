@@ -55,7 +55,7 @@ features:
 ## Quick Local Verification
 
 ```sh
-# 1. Run offline unit tests (252 total; 5 aiohttp boundary tests skip if aiohttp is absent)
+# 1. Run offline unit tests (296 total; 5 aiohttp boundary tests skip if aiohttp is absent)
 python3 -m unittest discover -s tests -t . -v
 
 # 2. Verify no real endpoints or credentials are committed

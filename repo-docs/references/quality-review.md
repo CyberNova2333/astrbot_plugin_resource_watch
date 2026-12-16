@@ -21,6 +21,6 @@
 
 ## 剩余风险
 
-- **运行时依赖与环境差异**：本地开发机系统 `python3` 未预装 `aiohttp`，真实底层连接超时、`TCPConnector` 与 `PublicResolver` 交互需在已安装 `requirements.txt` 的 AstrBot 宿主机或虚拟环境复跑完整 287 项单测后再上生产。
+- **运行时依赖与环境差异**：本地开发机系统 `python3` 未预装 `aiohttp`，真实底层连接超时、`TCPConnector` 与 `PublicResolver` 交互需在已安装 `requirements.txt` 的 AstrBot 宿主机或虚拟环境复跑完整 296 项单测后再上生产。
 - **示例键名历史差异（已收口）**：2026-12-16 起 `config.example.json` 与运行时读取的 `fire_after_failures`、`fire_window`、`recover_after_successes` 对齐；历史本地配置若仍含旧例键 `fire_after`/`recover_after`，运行时按缺省值处理，请按现行键名改写。
 - **真机与平台额度限制**：`QQ_OFFICIAL_PLATFORMS` 主动消息配额、多端并发表现以及外部真实镜像限流均无法在离线替身下完全等价模拟，必须在部署后的试运行会话中用 `/线路 状态`、`/线路 通知` 与 `/线路 确认` 实测验收。

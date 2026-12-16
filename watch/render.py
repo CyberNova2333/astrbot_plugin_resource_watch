@@ -280,10 +280,12 @@ def render_group(group: Sequence[Notification], *, enabled_mirrors: int = 0,
             lines.append("  %s" % safe(extra, 300))
     # 只有**首次报**才 @ 全体：持续故障每 6 小时提醒一次、级别升级触发的
     # 重报（kind 同为 fire）也不该再 @ 一遍全体——收到的人只会把这个 bot
-    # 屏蔽掉。
+    # 屏蔽掉。同组里只要有一条是首次 P0 fire 就仍该 @（不能只看 head：
+    # 升级项先到时会漏掉同组新目标的首次 @）。
     return RenderedMessage(clamp("\n".join(lines)),
                            at_all=(at_all and sev == Severity.P0
-                                   and head.kind == "fire" and not head.escalated),
+                                   and any(n.kind == "fire" and not n.escalated
+                                           for n in group)),
                            keys=[n.result.key for n in group], kind=head.kind)
 
 

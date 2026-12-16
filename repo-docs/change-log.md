@@ -1,5 +1,13 @@
 # 指南变更记录
 
+## 2026-12-16：第五轮复审确认——混合分组 @全体 边界与过时表述收口
+
+- 触发：第五轮循环审查验证第四轮 2 个提交全部通过，确认 1 项必须修复（`repo-docs/modules/sources-and-degraded.md:17` 仍写「config.example.json 仍含旧示例键」，与已对齐的样例矛盾）及分组边界观察（同组「升级 fire 先到 + 新目标首次 fire」时只看 head 会漏掉首次 P0 @全体）与测试计数陈旧。
+- 修复：`render_group` 的 at_all 改为「组内存在任一非 escalated 的 fire」而非只看 head——升级重报不 @、同组有新首次 P0 仍 @；补混合分组回归（升级项先到 + 同组首次 P0）。清掉最后一处旧例键过时表述，测试计数统一为 296（docs-site 中英首页/架构页、repo-docs 走查与质量页）；repo-docs change-log 登记本轮。
+- 验证：296 项单元测试全绿（系统 Python 5 项跳过；`.venv` 含 aiohttp 0 跳过）；地址守卫、分支卫生、compileall、docs-site 构建、repo-docs 校验通过。
+
+Synced through 67a363c5a5ead6a652996b20986c4e54b24c237e（本轮修复随后续提交落地）
+
 ## 2026-12-16：第四轮复审确认——升级重报不 @全体 与文档残留收口
 
 - 触发：第四轮循环审查验证第三轮 3 个修复提交全部通过，确认 1 项必须修复（`at_all_on_p0` 文档称「升级重报不 @」而 P2→P0 升级的 kind="fire" 通知仍会被 `render_group` 放行 @全体——与 render 注释「只有首次报才 @ 全体」的契约不符）及若干文档残留。

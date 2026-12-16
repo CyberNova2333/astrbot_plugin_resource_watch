@@ -64,6 +64,21 @@ class GroupTest(unittest.TestCase):
         self.assertEqual(fresh_p0[0].kind, "fire")
         self.assertFalse(fresh_p0[0].escalated)
         self.assertTrue(render.render_group(fresh_p0, enabled_mirrors=2, at_all=True).at_all)
+        # 混合组：c 先收到 P2，同轮 c 升 P0（升级 fire）与 d 首次 P0 同组——
+        # 不能因 head 是升级项就漏掉同组新目标的首次 @。
+        st.ingest([ProbeResult(False, "证书有效期", "c.example.test",
+                               "14 天内到期", severity=Severity.P2)], now=1400)
+        mixed = st.ingest([
+            ProbeResult(False, "证书有效期", "c.example.test", "1 天内到期",
+                        severity=Severity.P0),
+            ProbeResult(False, "证书有效期", "d.example.test", "2 天内到期",
+                        severity=Severity.P0)], now=1500)
+        groups = render.group_notifications(mixed, enabled_mirrors=2)
+        p0_group = next(g for g in groups
+                        if any(n.result.target == "c.example.test" for n in g))
+        self.assertGreaterEqual(len(p0_group), 2)
+        self.assertTrue(p0_group[0].escalated)
+        self.assertTrue(render.render_group(p0_group, enabled_mirrors=2, at_all=True).at_all)
 
     def test_columns_line_up_with_cjk_names(self):
         """中日韩字符占两格。按 len() 对齐的表格在手机上会歪，而告警最常见的

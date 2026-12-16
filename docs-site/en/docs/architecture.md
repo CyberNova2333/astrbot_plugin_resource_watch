@@ -38,7 +38,7 @@ Every scheduled tick or manual command follows five verifiable stages (for the f
 | `watch/commands.py`, `render.py` | `CommandGate`, impact rendering, `safe()` & `clamp()` sanitization | `tests/test_commands.py`, `tests/test_render.py` |
 | `tools/check-no-endpoints.py` | Static endpoint, mirror, and credential leak guardrail | `tests/test_guardrail_endpoints.py`, `tests/test_guardrail_regressions.py` |
 
-Run offline verification (`252` unit tests total; `5` `AiohttpBoundaryTest` cases skip when system `python3` lacks `aiohttp`):
+Run offline verification (`296` unit tests total; `5` `AiohttpBoundaryTest` cases skip when system `python3` lacks `aiohttp`):
 
 ```sh
 python3 -m unittest discover -s tests -t . -v
