@@ -18,7 +18,7 @@ help: |
 
   配置只需要一个入口地址（entry_url），线路表 / 文件清单 / 阈值全部运行时从
   线上配置现取——插件里不留第二份，抄一份就会漂移。
-version: "0.1.0"
+version: "1.0.0"
 author: CyberNova2333
 repo: https://github.com/CyberNova2333/astrbot_plugin_resource_watch
 display_name: 资源分发线路监控

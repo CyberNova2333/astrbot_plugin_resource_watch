@@ -1,5 +1,13 @@
 # 指南变更记录
 
+## 2026-12-16：版本号升为 1.0.0
+
+- 触发：插件市场提交反馈——`0.1.0` 版本号已使用过（平台要求版本号不可复用，即使旧版本已删除或撤回），建议直接改为 `1.0.0`。
+- 变更：`metadata.yaml` 的 `version` 与 `main.py` `@register` 的版本参数同步改为 `1.0.0`（其余文件无版本号引用）。
+- 验证：地址守卫、分支卫生、compileall 与 296 项单元测试通过。
+
+Synced through eb28691326d2233472728fd1f5c41b0811c285d6（版本号变更随后续提交落地）
+
 ## 2026-12-16：GitHub 仓库改名为 astrbot_plugin_resource_watch
 
 - 触发：第三方插件市场源（社区 Astrhub）要求插件仓库名以 `astrbot_plugin_` 开头；官方市场不要求仓库名前缀（只认 `metadata.yaml` 的 `name`，已是 `astrbot_plugin_resource_watch`），已提交的官方审核不受影响——GitHub 对旧仓库 URL 做 301 重定向，旧地址的克隆、归档与网页访问继续可用。

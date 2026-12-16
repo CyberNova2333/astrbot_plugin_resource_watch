@@ -41,7 +41,7 @@ QQ_OFFICIAL_PLATFORMS = frozenset({"qq_official", "qq_official_webhook"})
 
 
 @register(PLUGIN_NAME, "CyberNova2333",
-          "资源分发线路监控：按客户端的判据探线路，把静默故障喊出来", "0.1.0")
+          "资源分发线路监控：按客户端的判据探线路，把静默故障喊出来", "1.0.0")
 class ResourceWatch(Star):
     def __init__(self, context: Context, config=None):
         super().__init__(context)
