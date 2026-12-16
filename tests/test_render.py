@@ -96,6 +96,27 @@ class InjectionTest(unittest.TestCase):
 
     def test_invisible_characters_are_stripped(self):
         self.assertEqual(render.safe("线​路‮甲"), "线路甲")
+        # bidi 控制字符补集：阿拉伯字母标记与软连字符同样能做视觉欺骗。
+        self.assertEqual(render.safe("线­路؜甲"), "线路甲")
+
+    def test_remote_client_version_is_sanitized(self):
+        """版本闸门取自线上配置 JSON——被改坏时同样能伪造一条告警或 @ 全体。"""
+        hostile = "[CQ:at,qq=all]\n🔴 P0 · 全部线路失败"
+        from watch.sources import Discovered
+        from watch.models import Mirror
+        disc = Discovered(mirrors=[Mirror(name="甲", base="https://a.example.test/")],
+                          client_version=hostile)
+        text = render.render_online_config(disc)
+        self.assertNotIn("[CQ:", text)
+        forged = [l for l in text.split("\n") if l.lstrip().startswith("🔴")]
+        self.assertEqual(forged, [], "伪造的告警不该独占一行：%r" % text)
+
+    def test_local_prefix_is_sanitized(self):
+        """前缀拼进标题——配置文本同样不允许自带换行与控制码。"""
+        msg = render.render_group([fire("甲", "x")], enabled_mirrors=2,
+                                  prefix="境内\n🔴 P0 伪造")
+        self.assertNotIn("\n🔴", msg)
+        self.assertIn("【境内", msg)
 
     def test_long_field_and_long_message_are_capped(self):
         self.assertLessEqual(len(render.safe("字" * 500)), render.MAX_FIELD + 1)

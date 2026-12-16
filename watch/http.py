@@ -31,6 +31,12 @@ from urllib.parse import urljoin, urlsplit
 MAX_BUFFER_BYTES = 64 * 1024 * 1024
 MAX_REDIRECTS = 5
 _NUMERIC_HOST = re.compile(r"(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}", re.I)
+# 显式拒绝的非公网段：不依赖 stdlib 分类位（见 require_public_address 注释）。
+EXPLICITLY_BLOCKED_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "100.64.0.0/10",    # 运营商级 NAT（CGNAT）：云商内网常见段
+    "198.18.0.0/15",    # 基准测试段
+    "192.0.0.0/24",     # IETF 协议指派段
+))
 
 
 class HttpError(Exception):
@@ -52,6 +58,11 @@ def require_public_address(host: str) -> None:
         for embedded in (address.ipv4_mapped, address.sixtofour, *(address.teredo or ())):
             if embedded is not None:
                 require_public_address(str(embedded))
+    # 不依赖 stdlib 的 is_global/is_private 分类位：未打 CVE-2024-4032 补丁的
+    # 解释器把 CGNAT 100.64.0.0/10 判成公网（云商内网常见段），基准测试段
+    # 198.18.0.0/15 同样不属于「该由监控去敲」的地址。显式网段无条件拒绝。
+    if any(address in network for network in EXPLICITLY_BLOCKED_NETWORKS):
+        raise HttpError("拒绝连接非公网地址")
     if (not address.is_global or address.is_multicast or address.is_reserved
             or address.is_private or getattr(address, "is_site_local", False)
             or getattr(address, "scope_id", None)):

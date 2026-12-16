@@ -78,12 +78,31 @@ class Mirror:
     enabled: bool = True
 
     def url_for(self, file_name: str) -> str:
+        """镜像上某个文件的 URL。
+
+        文件名来自远端清单/版本声明：含 `..`、`?`、`#` 或控制字符的名字
+        会把请求改写成镜像主机上的任意路径或带查询串——主机仍被锁在镜像
+        base 的公网地址上，但入口数据同样不该指挥我们发什么。非法名字
+        抛 ValueError，由探针层折算成该线路的一条失败。
+        """
+        if (not isinstance(file_name, str) or not file_name
+                or any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in file_name)
+                or ".." in file_name.replace("\\", "/").split("/")
+                or any(ch in file_name for ch in "?#\\")):
+            raise ValueError("文件名不是安全的单一路径段：%r" % (file_name,))
         base = self.base if self.base.endswith("/") else self.base + "/"
         return base + file_name.lstrip("/")
 
 
 HEX32 = re.compile(r"^[0-9a-f]{32}$")
 MAX_METADATA_INTEGER = (1 << 63) - 1
+# 整包声明的绝对上限：digest 的字节帽取自版本 json 的 size，若只受 2^63 封顶，
+# 一份敌意版本 json（size≈2^62）就能把每次核对钉满 stream_timeout 的带宽。
+# 8 GiB 覆盖合理的热更包量级；超出按「版本文件不可信」直接判坏。
+MAX_PACKAGE_BYTES = 8 * (1 << 30)
+# 单条目块数上限：块数本被响应体长间接锚住，但 max_body_bytes 可被调大到
+# 64 MiB——百万级块会让轮转/覆盖率每轮做百万元组运算。超出按坏条目跳过。
+MAX_CHUNKS_PER_ENTRY = 65536
 
 
 @dataclass(frozen=True)
@@ -119,6 +138,8 @@ class FileEntry:
                 or not 0 < self.size <= MAX_METADATA_INTEGER
                 or not 0 < self.chunk_size <= MAX_METADATA_INTEGER or not self.chunks):
             return False
+        if self.count > MAX_CHUNKS_PER_ENTRY:
+            return False
         if self.count != (self.size + self.chunk_size - 1) // self.chunk_size:
             return False
         return all(isinstance(h, str) and bool(HEX32.fullmatch(h)) for h in self.chunks)
@@ -150,7 +171,7 @@ class VersionMeta:
     def is_valid(self) -> bool:
         return (type(self.version) is int and type(self.size) is int
                 and 0 < self.version <= MAX_METADATA_INTEGER
-                and 0 < self.size <= MAX_METADATA_INTEGER
+                and 0 < self.size <= MAX_PACKAGE_BYTES
                 and isinstance(self.md5, str)
                 and bool(HEX32.fullmatch(self.md5.lower())))
 

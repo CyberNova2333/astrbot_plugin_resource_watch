@@ -60,7 +60,7 @@ IMPACT = {
 # 判据是「**出群那一刻**净化」而不是入口处：探针内部要拿原样的值去比对（截断过
 # 的哈希就没法比了），而状态机的键也必须稳定。所以只有这一层做净化。
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-INVISIBLE = re.compile(r"[\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]")
+INVISIBLE = re.compile(r"[\u00ad\u0600-\u0605\u061c\u200b-\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff]")
 AT_ALL = re.compile(r"@(全体成员|everyone|all)", re.I)
 PLATFORM_CODE = re.compile(r"\[(CQ|at|mirai|face|json|xml):", re.I)
 
@@ -227,7 +227,9 @@ def render_group(group: Sequence[Notification], *, enabled_mirrors: int = 0,
     head = group[0]
     sev = escalated_severity(group, enabled_mirrors, mirror_names=mirror_names)
     probe = head.result.probe
-    tag = ("【%s】" % prefix) if prefix else ""
+    # 前缀虽是本地配置，但同样拼进标题——统一过 safe()，防止配置文本伪造
+    # 换行/CQ 码（与远端字段同一出口标准）。
+    tag = ("【%s】" % safe(prefix, 40)) if prefix else ""
 
     if head.kind == "recover":
         lines = ["%s %s · %s%s 恢复"
@@ -352,7 +354,9 @@ def render_online_config(disc, extra_lines: Optional[Iterable[str]] = None) -> s
     lines = ["配置源 · 这一轮拿到了什么",
              "  源类型：%s" % (disc.source_name or "未知")]
     if disc.client_version:
-        lines.append("  版本闸门：%s" % disc.client_version)
+        # 版本闸门来自线上配置 JSON，与线路名同源同险：不过 safe() 的远端
+        # 字段会被拿来伪造「另一条告警」（含 CQ 码与换行），这里补上同一道清洗。
+        lines.append("  版本闸门：%s" % safe(disc.client_version, 60))
     lines.append("  线路：%d 条，%d 条启用" % (len(disc.mirrors), len(disc.enabled_mirrors)))
     for m in disc.mirrors:
         lines.append("    %s %s（weight=%s chunks=%s）"

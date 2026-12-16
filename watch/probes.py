@@ -278,7 +278,7 @@ async def probe_chunk(client: HttpClient, mirror: Mirror, entry: FileEntry,
     try:
         resp = await client.fetch(url, headers={"Range": "bytes=%d-%d" % (start, end)},
                                   max_bytes=expect_len + 1024)
-    except HttpError as e:
+    except (HttpError, ValueError) as e:
         return [_mirror_result(mirror, ok=False, probe=PROBE_CHUNK, target=target,
                             detail="连接失败：%s" % e, elapsed_ms=elapsed_ms(t0),
                             severity=Severity.P1, suppress_key=manifest_key(mirror))]
@@ -378,7 +378,12 @@ async def probe_version_json(client: HttpClient, mirror: Mirror, name: str
     三者缺一，客户端那边就拒绝更新——它宁可不更也不装一个校验不了的包。
     所以「字段缺失」在这里等价于「热更停摆」，按坏判。
     """
-    url = mirror.url_for(name)
+    try:
+        url = mirror.url_for(name)
+    except ValueError as e:
+        return _mirror_result(mirror, ok=False, probe=PROBE_VERSION, target="%s#%s" % (mirror.name, name),
+                           detail="版本文件名非法：%s" % e, elapsed_ms=0,
+                           severity=Severity.P1, suppress_key=manifest_key(mirror)), None
     t0 = time.monotonic()
     try:
         resp = await client.fetch(url, headers=discovery.NO_CACHE)
@@ -423,12 +428,19 @@ async def probe_hot_package(client: HttpClient, mirror: Mirror, package: str,
     最小间隔兜底（见 scheduler）。按轮跑会把带宽烧在一件几天才变一次的事情上，
     而这类故障恰恰只在「包刚换过」的时候出现。
     """
-    url = mirror.url_for(package)
+    try:
+        url = mirror.url_for(package)
+    except ValueError as e:
+        return _mirror_result(mirror, ok=False, probe=PROBE_HOTPKG,
+                           target="%s#%s" % (mirror.name, package),
+                           detail="包名非法：%s" % e, elapsed_ms=0,
+                           severity=Severity.P1, suppress_key=manifest_key(mirror))
     target = "%s#%s" % (mirror.name, package)
     t0 = time.monotonic()
     try:
         # 上限 = 声称的大小 + 1 MiB 余量。超了就不必再下：内容已经与它声称的
         # 身份不符，而继续下只是替一条坏线路烧我们自己的带宽。
+        # （声称大小本身受 models.MAX_PACKAGE_BYTES 封顶，见 VersionMeta.is_valid。）
         res: DigestResult = await client.digest(url, max_bytes=meta.size + (1 << 20))
     except HttpError as e:
         return _mirror_result(mirror, ok=False, probe=PROBE_HOTPKG, target=target,

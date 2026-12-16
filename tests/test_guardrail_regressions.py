@@ -105,6 +105,18 @@ class EndpointSyntaxTests(unittest.TestCase):
         self.assertIn('users.noreply.github.com', ENDPOINTS.ALLOWED_MAIL_DOMAINS)
         self.assertIn('noreply.' + 'cnb.cool', ENDPOINTS.ALLOWED_MAIL_DOMAINS)
 
+    def test_policy_reserved_ranges_are_constants_not_deployment_addresses(self):
+        """CGNAT/基准/指派段是 SSRF 边界的策略常量：守卫放行其字面量；真公网 IP 仍拦。"""
+        for literal in ('100.64.0.0', '198.18.0.0', '192.0.0.8'):
+            with self.subTest(literal=literal):
+                problems = []
+                ENDPOINTS.scan_text('watch/http.py', '"%s/10"' % literal, problems)
+                self.assertEqual(problems, [], '策略保留段字面量不该被拦：%r' % problems)
+        problems = []
+        hostile_public = "93" + ".184" + ".216" + ".34"   # 真公网字面量现场拼装
+        ENDPOINTS.scan_text('demo/config.py', 'base = "%s/24"' % hostile_public, problems)
+        self.assertTrue(problems, '可路由公网字面量仍应被拦')
+
     def test_standard_svg_namespace_keeps_address_checks(self):
         svg = (ROOT / 'demo/favicon.svg').read_text(encoding='utf-8')
         stranger = 'download' + '.untrusted' + '.org'

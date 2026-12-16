@@ -157,7 +157,19 @@ SECRETS = (
     (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "私钥"),
 )
 
+import ipaddress  # noqa: E402  模块级使用（POLICY_RESERVED_NETWORKS）；
+                   # 下方函数内的同名 import 是历史局部导入，保留不动。
+
 PLACEHOLDER_CHARS = "…<>{}"
+
+# 策略性保留网段：与 watch/http.py 的 EXPLICITLY_BLOCKED_NETWORKS 同义。
+# 守卫的 _is_unroutable_literal 据此放行这些字面量——它们是安全边界的
+# 常量定义，不是「会跟着部署走」的地址。
+POLICY_RESERVED_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "100.64.0.0/10",
+    "198.18.0.0/15",
+    "192.0.0.0/24",
+))
 
 
 def _is_placeholder_token(token: str) -> bool:
@@ -250,6 +262,10 @@ def _is_unroutable_literal(host):
         ip = ipaddress.IPv4Address(value)
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
+    # watch/http.py 的 SSRF 边界同样拒绝的策略性保留段（CGNAT、基准、指派）：
+    # 它们出现在源码里是守卫与连接层共用的策略常量，不是部署地址。
+    if any(ip in network for network in POLICY_RESERVED_NETWORKS):
+        return True
     return (ip.is_private or ip.is_loopback or ip.is_link_local
             or ip.is_reserved or ip.is_multicast or ip.is_unspecified)
 

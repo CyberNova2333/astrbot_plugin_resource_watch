@@ -80,7 +80,7 @@ def tip_age_hours(sha, name):
     ref 没人清理，越攒越多，还让被删分支的对象一直可达。
     """
     if sh("git", "cat-file", "-e", sha + "^{commit}").returncode != 0:
-        if sh("git", "fetch", "--quiet", "origin", name).returncode != 0:
+        if sh("git", "fetch", "--quiet", "origin", "--", name).returncode != 0:
             return None
         sha = "FETCH_HEAD"
     r = sh("git", "log", "-1", "--format=%ct", sha)

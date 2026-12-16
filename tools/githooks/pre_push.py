@@ -284,7 +284,7 @@ def main():
         if t.returncode != 0:
             # 本地没有这个对象，取回来再问一次。**只写 FETCH_HEAD，不建 ref**——
             # 建出来的 ref 没人清理，越攒越多，还让被删分支的对象一直可达。
-            if sh("git", "fetch", "--quiet", remote_name(), n).returncode != 0:
+            if sh("git", "fetch", "--quiet", remote_name(), "--", n).returncode != 0:
                 continue
             t = sh("git", "log", "-1", "--format=%ct", "FETCH_HEAD")
         if t.returncode == 0 and t.stdout.strip():
