@@ -56,7 +56,7 @@ pip install -r requirements.txt
 python3 -m unittest discover -s tests -t . -v
 ```
 
-随后在 AstrBot WebUI 插件配置中填写 `entry_url`（或 `mirrors`）与 `notify.sessions` 完整会话 UMO，重启插件并在授权会话执行 `/线路 状态` 确认就绪（若直接复用根目录样例，请将其中的旧例键改写为现行 `fire_after_failures`、`fire_window` 与 `recover_after_successes`）。其他接入模式与交互命令如下：
+随后在 AstrBot WebUI 插件配置中填写 `entry_url`（或 `mirrors`）与 `notify.sessions` 完整会话 UMO，重启插件并在授权会话执行 `/线路 状态` 确认就绪（根目录 `config.example.json` 使用运行时实际读取的现行键名，可直接复用）。其他接入模式与交互命令如下：
 
 | 使用场景 / 运行模式 | 入口说明 | 详细文档 |
 | --- | --- | --- |

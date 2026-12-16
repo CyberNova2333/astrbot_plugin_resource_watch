@@ -56,7 +56,7 @@ pip install -r requirements.txt
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Fill in `entry_url` (or `mirrors`) and target `notify.sessions` UMOs inside AstrBot WebUI, restart the plugin, and send `/线路 状态` in an authorized chat (if adapting `config.example.json`, update legacy `fire_after`/`recover_after` keys to `fire_after_failures`, `fire_window`, and `recover_after_successes`). Other operating modes and verification paths:
+Fill in `entry_url` (or `mirrors`) and target `notify.sessions` UMOs inside AstrBot WebUI, restart the plugin, and send `/线路 状态` in an authorized chat (`config.example.json` uses the actual runtime keys and can be reused as-is). Other operating modes and verification paths:
 
 | Mode / Scenario | Summary | Documentation |
 | --- | --- | --- |

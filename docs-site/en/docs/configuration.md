@@ -28,7 +28,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | `entry_url` / `entry_urls` | `""` / `[]` | Public `http(s)` URL(s) | Primary endpoint & optional backups (backups help classify primary outage; never downgrade primary P0) |
 | `mirrors` / `version_files` / `packages` | `[]` / `[]` / `[]` | WebUI supports `"Name=URL"` strings for `mirrors` and `"version_file=package"` lines for `packages` (e.g. `version.json=hotfix.txt`) | Static mirrors mode; only paired `packages` entries get the full-package streaming check. A local JSON `source` object may keep a plain map |
 | `notify.sessions` | `[]` | List or comma-separated string | Full AstrBot `unified_msg_origin` (UMO) targets; QQ official uses OpenID UMOs, never raw QQ numbers |
-| `notify.at_all_on_p0` | `true` | Boolean | Mention all only on P0 all-mirror outage (degrades to plain text on QQ official) |
+| `notify.at_all_on_p0` | `true` | Boolean | Mention all on the first `fire` at `P0` (all mirrors down, or single P0 checks such as the config source/certificate; reminders and re-escalations do not mention); QQ official omits the mention component |
 | `notify.prefix` | `""` | String | Instance label (e.g., region tag) when multiple deployments post into one group |
 | `schedule.interval_fast_seconds` | `300` | `>= 30` sec | Fast cycle interval (endpoint, sanity, manifests, consistency, rotating chunks) |
 | `schedule.interval_slow_seconds` | `3600` | `>= 60` sec | Slow cycle interval (version JSON, hot package check eligibility, daily TLS check) |
@@ -42,7 +42,7 @@ Real endpoints, mirror URLs, session UMOs, and credentials must **never** be com
 | `degraded.probe_with_stale_config` | `true` | Boolean | Probe mirrors with cached snapshot when `entry_url` fails (marked `unknown=True`, never alerts or marks healthy) |
 | `degraded.stale_config_max_age_seconds` | `86400` | `>= 0` sec | Maximum age (24h) before stale snapshot is ignored completely |
 | `command.respond_anywhere` | `false` | Boolean | When false, silently ignores `/线路` outside `notify.sessions` and `allow_sessions` |
-| `command.allow_sessions` | `[]` | List of UMOs | Extra sessions allowed to run `/线路` queries (does **not** subscribe them to alerts) |
+| `command.allow_sessions` | `[]` | List of UMOs | Extra sessions allowed to run `/线路` commands (does **not** subscribe them to alerts; admin switches and cooldowns still apply) |
 | `command.heavy_admin_only` | `true` | Boolean | Restrict `/线路 测` & `/线路 配置` to admins |
 | `command.privileged_admin_only` | `true` | Boolean | Restrict `/线路 静音` & `/线路 取消静音` to admins (`/线路 确认` is always admin-only) |
 | `command.cooldown_seconds` | `60` | `>= 0` sec | Shared cooldown across heavy network commands (`"heavy"` lock key) |

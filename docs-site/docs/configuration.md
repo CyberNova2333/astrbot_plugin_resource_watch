@@ -33,7 +33,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | `entry_url` / `entry_urls` | `""` / `[]` | 须为合法公网 `http(s)` URL | 配置源 A 主入口与可选备用入口；备用仅在主入口失败时用于定位故障性质，**不会降级主入口 P0** |
 | `mirrors` / `version_files` / `packages` | `[]` / `[]` / `[]` | WebUI `mirrors` 支持 `"名称=URL"` 或纯 URL；`packages` 支持 `"版本文件=包名"` 行格式（如 `version.json=hotfix.txt`） | 配置源 B；配对 `packages` 的版本文件才会做整包流式核对，本地 JSON 也可直接写映射对象（如 `{"version_a.json": "a.zip"}`） |
 | `notify.sessions` | `[]` | 支持列表或逗号分隔字符串 | 完整 AstrBot `unified_msg_origin`（UMO），推荐用 `/线路 状态` 在目标会话确认通畅后回填 |
-| `notify.at_all_on_p0` | `true` | 布尔值 | 仅在所有启用线路同类故障升级为 `P0` 时尝试 @全体；QQ 官方平台会降级为纯文本说明 |
+| `notify.at_all_on_p0` | `true` | 布尔值 | 首次 fire 且级别为 `P0` 时 @全体（全部线路同环节故障，或配置源/证书等单条 P0 检查；提醒与升级重报不 @）；QQ 官方平台省略全体提及组件 |
 | `notify.prefix` | `""` | 字符串 | 实例前缀（如 `境内`、`境外`），多实例部署同一群时用于区分来源 |
 | `schedule.interval_fast_seconds` | `300` | `>= 30`（秒） | 快周期（配置、清单、一致性、轮转分块）巡检间隔 |
 | `schedule.interval_slow_seconds` | `3600` | `>= 60`（秒） | 慢周期（版本 JSON、热更整包触发判断、TLS 证书到期检查）巡检间隔 |
@@ -47,7 +47,7 @@ description: 插件配置三层架构、WebUI 与环境变量优先级、endpoin
 | `degraded.probe_with_stale_config` | `true` | 布尔值 | 主入口挂掉时是否借用上次好快照探一下各镜像清单存活作为附带线索 |
 | `degraded.stale_config_max_age_seconds` | `86400` | `>= 0`（秒） | 上次好快照的保质期（默认 24 小时），超龄则跳过降级诊断 |
 | `command.respond_anywhere` | `false` | 布尔值 | 默认只在 `notify.sessions` 与 `allow_sessions` 内响应，防止陌生群探查线路信息 |
-| `command.allow_sessions` | `[]` | UMO 列表 | 额外放行命令的会话（仅允许执行查询命令，**不会为其订阅推送告警**） |
+| `command.allow_sessions` | `[]` | UMO 列表 | 额外放行 `/线路` 命令的会话（**不会为其订阅推送告警**；具体命令仍受管理员开关与冷却约束） |
 | `command.heavy_admin_only` | `true` | 布尔值 | 控制 `/线路 测` 与 `/线路 配置` 是否仅限管理员执行 |
 | `command.privileged_admin_only` | `true` | 布尔值 | 控制 `/线路 静音` 与 `/线路 取消静音` 是否仅限管理员执行（注：`/线路 确认` 始终仅限管理员） |
 | `command.cooldown_seconds` | `60` | `>= 0`（秒） | 重命令全局共享冷却时间，防止连续切换重命令放大镜像流量 |

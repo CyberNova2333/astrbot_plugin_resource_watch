@@ -42,7 +42,7 @@ description: 十项探针判据规范、安全与资源上限假设、配置与�
 
 ### 1. 配置源 JSON 最小与完整形状（`endpoint` 返回体）
 
-`watch/discovery.py` 的 `parse_config` 只强制要求顶层包含至少一条合法 `mirrors[]` 项（含非空 `base`）；其余字段全部按「有就多探一项、没有就优雅降级或标 `unknown`」处理：
+`watch/discovery.py` 的 `parse_online_config` 只强制要求顶层包含至少一条合法 `mirrors[]` 项（含非空 `base`）；其余字段全部按「有就多探一项、没有就优雅降级或标 `unknown`」处理：
 
 ```json
 {
@@ -61,7 +61,7 @@ description: 十项探针判据规范、安全与资源上限假设、配置与�
 
 ### 2. 线路 `manifest.json` 与热更版本 JSON
 
-- **清单 `manifest.json`**：顶层对象或 `files` 映射表中的每个文件条目均须提供正整数 `size`、`chunk_size`，以及 `chunks`（长度恰好等于 `ceil(size / chunk_size)` 的 32 位十六进制 MD5 数组）。
+- **清单 `manifest.json`**：顶层对象是「文件名 → 条目」的映射（不支持 `files` 嵌套包装）；每个文件条目均须提供正整数 `size`、`chunk_size`，以及 `chunks`（长度恰好等于 `ceil(size / chunk_size)` 的 32 位十六进制 MD5 数组），文件名须为安全的相对路径（禁 `..` 段、`?`、`#`、反斜杠与控制字符）。
 - **版本 JSON（由 `watch.version_files` 声明路径）**：须包含字符串或数值 `version`、正整数 `size` 以及 32 位十六进制 `md5`。
 
 ## 扩展接口（新增配置源 / 传输层替身）
@@ -73,7 +73,7 @@ description: 十项探针判据规范、安全与资源上限假设、配置与�
 
 1. **两级抑制链（`watch/state.py`、`watch/probes.py`）**：`配置源可达性` 失败产生的 `KEY_ENTRY` 正在报警时，会抑制配置合理性、清单可达性、线路一致性这三类连带结果通知；某条线路 `清单可达性` 正在报警产生的 `manifest_key(mirror)` 则会抑制该线路名下的分块内容、`Range`、速率、版本及整包故障通知；`证书有效期` 仅依附域名与端口独立触发。
 2. **静音留存与持久化队列（`watch/state.py`、`watch/store.py`、`main.py`）**：
-   - 在静音窗口内新积攒触发的故障不会消耗首次 `fire` 资格；已触发过的故障若在静音期恢复，会留存 `pending_recovery_since` 至解除静音后通过 `flush_pending_recoveries` 补发恢复通知。
+   - 在静音窗口内新积攒触发的故障不会消耗首次 `fire` 资格；已触发过的故障若在静音期恢复，会留存 `pending_recovery_since` 与持续时长，解除静音后由 `AlertState._drain_recoveries` 补发恢复通知。
    - 状态与出站队列统一原子落盘到 `<state_dir>/watch-state.json`；写盘失败则延迟尝试发送。
    - `_flush_outbox` 在发向每一个目标会话前都会调用 `_discard_stale` 实时检查是否已静音或故障已恢复；若为 `qq_official` / `qq_official_webhook`，则走纯文本并写入 `submitted`，交由 `/线路 通知` 绑定查看者与 `/线路 确认` 正式完结。
 

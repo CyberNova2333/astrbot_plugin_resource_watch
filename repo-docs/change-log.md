@@ -1,5 +1,14 @@
 # 指南变更记录
 
+## 2026-12-16：第三轮复审修复——TLS 退役清理、落盘契约与文档对齐
+
+- 触发：第三轮循环审查确认 6 项问题（TLS 端点退役残留、编码异常契约回归、并发落盘乱序、静态源上游行误导、确认后磁盘空条目、映射去空格冲突）与 6 项文档建议；同时用真实 AstrBot 源码核实两项"未坐实"（`PlatformMetadata.support_proactive_message` 存在且默认 True、`MessageChain.message()` 返回 `self`）均无需改动。
+- 修复：`_sync_targets` 退役清理补齐 TLS 端点——结果行按 `(host, port)` 标签清、状态条目 `证书有效期|<标签>` 与 ticker `tls|host|port` 同清，仍被其它线路引用的共享端点保留；`store.save_text` 捕获 `ValueError`（含孤立代理字符的 `UnicodeEncodeError`），恢复「保存失败返回错误串」契约，`render.safe` 的 `INVISIBLE` 补代理字符段；落盘加写者闸 + 序号（`_write_gate`/`_write_seq`/`_written_seq`，同步与 `to_thread` 路径共用），迟到的旧快照直接跳过不再回退新状态；`_notify` 对 `unknown` 的配置源（静态 mirrors 无上游单点）不再渲染「上游配置源：同样失败」；`_confirm_notification` 先移除空条目再落盘（失败回滚），确认最后接收者后磁盘不再残留空 `remaining` 条目；`_packages_from_lines` 映射写法在去空格归一同键不同值时同样报错。
+- 文档对齐：`notify.at_all_on_p0` 语义改为「首次 fire 的 P0 @全体（含单条 P0 检查），提醒/升级重报不 @，QQ 官方省略全体提及组件」（schema hint、metadata help、中英配置页）；`allow_sessions` 改为「额外放行命令、仍受管理员/冷却约束」；README 中英删除已过时的旧例键提示；docs-site 契约页修正 `parse_online_config`、`manifest.json` 顶层映射说明（不支持 `files` 包装）与 `_drain_recoveries` 符号；repo-docs 提示页同步；`_sync_targets` 注释说明停用线路保留状态是有意行为。
+- 验证：295 项单元测试全绿（系统 Python 5 项因缺 aiohttp 跳过；`.venv` 含 aiohttp 全过 0 跳过）；地址守卫、分支卫生、compileall、docs-site 构建、repo-docs 校验通过；新增 5 条回归钉住本轮修复。
+
+Synced through 98566c10ad9d56391aa1757c66da8ac216b95109（本轮修复随后续提交落地）
+
 ## 2026-12-16：第二轮复审修复与市场身份定名
 
 - 触发：第二轮复审（复审五个修复提交本身）确认 1 项高危新引入缺陷、3 项修复自身缺陷与若干观察项；同期按用户决定把市场身份（plugin_id 的 `author`）定为 `CyberNova2333`（首次发布前定名，之后保持稳定）。

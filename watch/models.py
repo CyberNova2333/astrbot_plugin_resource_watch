@@ -80,10 +80,11 @@ class Mirror:
     def url_for(self, file_name: str) -> str:
         """镜像上某个文件的 URL。
 
-        文件名来自远端清单/版本声明：含 `..`、`?`、`#` 或控制字符的名字
-        会把请求改写成镜像主机上的任意路径或带查询串——主机仍被锁在镜像
-        base 的公网地址上，但入口数据同样不该指挥我们发什么。非法名字
-        抛 ValueError，由探针层折算成该线路的一条失败。
+        文件名来自远端清单/版本声明：允许含 `/` 的相对子路径（不能以
+        `/` 开头穿越、不能含 `..` 段），含 `..`、`?`、`#`、反斜杠或
+        控制字符的名字会把请求改写成镜像主机上的其它路径或带查询串——
+        主机仍被锁在镜像 base 的公网地址上，但入口数据同样不该指挥我们
+        发什么。非法名字抛 ValueError，由探针层折算成该线路的一条失败。
         """
         if not is_safe_file_name(file_name):
             raise ValueError("文件名不是安全的单一路径段：%r" % (file_name,))
@@ -103,11 +104,12 @@ MAX_CHUNKS_PER_ENTRY = 65536
 
 
 def is_safe_file_name(file_name) -> bool:
-    """文件名是否安全的单一路径段。
+    """文件名是否安全的相对路径（允许子目录，不允许越界/改写）。
 
-    名字来自远端清单 / 版本声明 / 包名映射：含 `..`、`?`、`#`、反斜杠或
-    控制字符会把请求改写成镜像主机上的任意路径或带查询串。清单解析用它
-    把坏条目送进 `skipped`（响亮报坏），`Mirror.url_for` 用它拒绝拼接。
+    名字来自远端清单 / 版本声明 / 包名映射：含 `..` 段、`?`、`#`、
+    反斜杠或控制字符会把请求改写成镜像主机上的其它路径或带查询串。
+    清单解析用它把坏条目送进 `skipped`（响亮报坏），`Mirror.url_for`
+    用它拒绝拼接。
     """
     return (isinstance(file_name, str) and bool(file_name)
             and not any(ord(ch) < 0x20 or ord(ch) == 0x7f for ch in file_name)
