@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 from tests.test_runner import A, B, CHUNK, ENTRY_URL, ONLINE_CONFIG, cfg, healthy_client
 from tests.fakes import FakeClient, manifest_for
 from watch.discovery import parse_manifest
-from watch.models import ProbeResult
+from watch.models import ProbeResult, Severity
 from watch.runner import Monitor, _majority_manifest
 from watch.sources import Discovered, PROBE_SOURCE
 
@@ -239,3 +239,37 @@ class MonitorRegressions(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(monitor.last_results, "整轮结果不能因一个坏条目全部作废")
         healthy = [r for r in outcome.results if r.probe == "块内容校验"]
         self.assertTrue(healthy, "合法条目仍应进入块校验")
+
+    async def test_retired_target_tls_state_and_result_cleaned(self):
+        """TLS 结果按 (host, port) 记账、不带 mirror：退役线路独占的端点也要清。"""
+        monitor = Monitor(cfg(), healthy_client())
+        monitor._sync_targets(Discovered.from_snapshot(ONLINE_CONFIG))
+        tls_fail = ProbeResult(False, "证书有效期", "a.example.test", "证书还剩 2 天",
+                               severity=Severity.P0)
+        keep_ok = ProbeResult(True, "证书有效期", "b.example.test", "证书还剩 80 天")
+        monitor._notify([tls_fail], enabled_mirrors=2, now=1000,
+                        entry_result=ProbeResult(True, "配置源可达性", "配置源", "OK", unknown=True))
+        monitor.last_results = [tls_fail, keep_ok]
+        monitor.ticker.last["tls|a.example.test|443"] = 1000.0
+        monitor.ticker.last["tls|b.example.test|443"] = 1000.0
+        changed = copy.deepcopy(ONLINE_CONFIG)
+        changed["mirrors"][0]["base"] = "https://replacement.example.test/"
+        monitor._sync_targets(Discovered.from_snapshot(changed))
+        self.assertNotIn("证书有效期|a.example.test", monitor.state.entries)
+        self.assertNotIn("tls|a.example.test|443", monitor.ticker.last)
+        self.assertEqual([r.target for r in monitor.last_results], ["b.example.test"])
+        self.assertIn("tls|b.example.test|443", monitor.ticker.last)   # 未换址端点保留
+
+    async def test_static_mirrors_alert_has_no_misleading_upstream_line(self):
+        """静态 mirrors 源没有上游单点：告警不该渲染「上游配置源：同样失败」。"""
+        from watch.config import from_mapping
+        monitor = Monitor(from_mapping({"mirrors": ["甲=https://a.example.test/"],
+                                        "notify": {"sessions": ["群甲"]},
+                                        "alert": {"fire_after_failures": 1, "fire_window": 1,
+                                                  "recover_after_successes": 1}}),
+                          healthy_client())
+        monitor.client.raw("https://a.example.test/manifest.json", b"", status=502)
+        out = await monitor.run_cycle(now=1000)
+        self.assertTrue(out.messages)
+        for msg in out.messages:
+            self.assertNotIn("上游配置源", msg)

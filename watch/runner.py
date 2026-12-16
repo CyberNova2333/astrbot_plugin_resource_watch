@@ -212,6 +212,8 @@ class Monitor:
         self.last_results = [r for r in self.last_results if r.key not in keys] + list(results)
 
     def _sync_targets(self, disc: Discovered):
+        # enabled=False 的线路仍在 disc.mirrors 里：保留其状态与覆盖记录，
+        # 方便重新启用时接着判（只有换址/移除才算退役）。
         current = {m.name: m.base for m in disc.mirrors}
         retired = {name for name, base in self.mirror_targets.items()
                    if current.get(name) != base}
@@ -230,6 +232,36 @@ class Monitor:
                 r for r in self.last_results
                 if (r.extra or {}).get("mirror") not in retired
                 and r.target.split("#", 1)[0] not in retired]
+            # TLS 结果/状态/ticker 按 (host, port) 记账、不带 mirror 字段：
+            # 退役线路独占过的 HTTPS 端点也要清掉，否则旧证书告警与状态会
+            # 留在列表里；仍被其它线路引用的共享端点不动。
+            old_https = {}
+            for name in retired:
+                parsed = urlsplit(self.mirror_targets.get(name) or "")
+                if parsed.scheme == "https" and parsed.hostname:
+                    old_https[name] = (parsed.hostname, parsed.port or 443)
+            active_https = set()
+            for m in disc.mirrors:
+                parsed = urlsplit(m.base or "")
+                if parsed.scheme == "https" and parsed.hostname:
+                    active_https.add((parsed.hostname, parsed.port or 443))
+            dead_endpoints = {ep for ep in old_https.values() if ep not in active_https}
+            if dead_endpoints:
+                dead_labels = {
+                    host if port == 443 else "%s:%d" % (
+                        "[%s]" % host if ":" in host else host, port)
+                    for host, port in dead_endpoints}
+                dead_ticker = {"tls|%s|%d" % (host, port) for host, port in dead_endpoints}
+                for key in list(self.state.entries):
+                    if (key.startswith(probes.PROBE_TLS + "|")
+                            and key.split("|", 1)[1] in dead_labels):
+                        del self.state.entries[key]
+                for key in list(self.ticker.last):
+                    if key in dead_ticker:
+                        self.ticker.last.pop(key, None)
+                self.last_results = [
+                    r for r in self.last_results
+                    if not (r.probe == probes.PROBE_TLS and r.target in dead_labels)]
             for ledger in (self.last_versions, self.ticker.last):
                 for key in list(ledger):
                     if any(key.startswith(name + "|") for name in retired):
@@ -468,8 +500,11 @@ class Monitor:
         self.all_down_probes &= current_outages
         if not notes:
             return []
-        line = render.upstream_line(entry_result.ok and not entry_result.unknown,
-                                    entry_result.detail, now)
+        # unknown 的配置源（静态 mirrors：线路表由本地配置给出，没有上游单点）
+        # 不该被渲染成「上游同样失败」——那会误导收告警的人去查一个不存在的
+        # 入口；只有真正探测过的入口才给上游归因行。
+        line = "" if entry_result.unknown else render.upstream_line(
+            entry_result.ok, entry_result.detail, now)
         messages = []
         for group in render.group_notifications(
                 notes, enabled_mirrors, active_results=active,
