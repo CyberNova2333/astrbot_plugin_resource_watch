@@ -1,5 +1,16 @@
 # 指南变更记录
 
+## 2026-12-16：第二轮复审修复与市场身份定名
+
+- 触发：第二轮复审（复审五个修复提交本身）确认 1 项高危新引入缺陷、3 项修复自身缺陷与若干观察项；同期按用户决定把市场身份（plugin_id 的 `author`）定为 `CyberNova2333`（首次发布前定名，之后保持稳定）。
+- 高危修复：`Mirror.url_for` 的非法文件名校验在 `probe_chunk` 处位于 try 块外——敌意或异形清单条目名（`evil?x=1`、Windows 风格 `dir\x`）会逃逸异常把 `run_cycle` 每轮带崩、游标钉死同一块、告警全盲。现 `FileEntry.is_valid` 统一调用 `is_safe_file_name`，坏条目在清单解析期进入 `skipped`（清单探针响亮报「坏条目被跳过」），`probe_chunk` 的 `url_for` 也收进 try 作纵深防御。
+- 修复自身缺陷：`CommandGate.refund` 原弹 `_last[action]` 而 `mark` 记在 `"heavy"` 键——退款从未生效，现同口径并在超时路径真正退还冷却；`token-helper.cpp` 的 SPDX 第二行缺 `//` 前缀打断文档直编译流程（g++ -fsyntax-only 已复验通过）；`last_results` 合并写的两处早退路径也统一走 `_merge_results`，并在换址退休时清掉退役线路的旧结果行；`_slow_round` 残留的未 await 死协程列表已删（消除 RuntimeWarning）。
+- 落盘竞态：`to_thread(self._persist)` 原把 `snapshot()` 也已移出事件循环——工作线程遍历 `rotation.seen`/`state.entries` 时事件循环并发改写会偶发 RuntimeError。拆为「事件循环线程完成一致快照+JSON 编码（`_payload_text`/`_persist_async`）→ 工作线程只做 `store.save_text` 写盘+fsync」，并把 mkstemp 的 0600 权限归一为 0644；`_queue_messages` 增异步变体供后台轮使用。`_packages_from_lines` 映射写法拒绝空包名（与行格式统一）。
+- 复验：系统 Python 290 项（5 项因缺 aiohttp 跳过）、含 aiohttp 的 `.venv` 290 项全过 0 跳过；`-W error::RuntimeWarning` 下无警告；地址守卫、分支卫生、compileall 通过；新增敌意条目名/退役覆盖保留/refund 三条回归钉住本轮修复。上轮记录的「慢轮先记账后判废窗口」与「大清单性能面」经复审判定为非必须修（低频有界、上限已拆掉最大放大器），保留为已知观察项。
+- 市场身份：`metadata.yaml` 与 `main.py` 的 `@register` 作者同步为 `CyberNova2333`，plugin_id 为 `CyberNova2333/astrbot_plugin_resource_watch`；其余市场字段与 §11 自查已于上一轮就绪。
+
+Synced through 7e990812567872d172fe550371ba21fe3113ee5e（本轮修复随后续系列提交落地）
+
 ## 2026-12-16：三路循环审查第一轮——安全、并发与许可一致性修复
 
 - 触发：三个独立审查（安全 / 并发与性能 / 新旧代码交互与许可合规）共确认 17 项问题。本轮全部修复并补回归测试（276 → 287 项）。
