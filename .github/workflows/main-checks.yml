@@ -37,6 +37,7 @@ concurrency:
 
 jobs:
   checks:
+    name: 运行判据层检查
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'checks' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -88,6 +89,7 @@ jobs:
         run: python3 -B -m compileall -q tools watch main.py
 
   http-transport:
+    name: 运行传输层回归
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'http-transport' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": "1.0.0",
+  "repository": "CyberNova2333/astrbot_plugin_resource_watch",
+  "visibility": "public",
+  "category": "plugin",
+  "description": "只读检查资源下载线路的 AstrBot 插件：依据当前线上配置与清单核对 HTTP Range、MD5 和 TLS，按确认窗口、去重、恢复与静音规则生成并持久化通知。",
+  "topics": [
+    "alerting",
+    "astrbot-plugin",
+    "http-range",
+    "asyncio",
+    "content-verification",
+    "md5",
+    "resource-monitoring"
+  ],
+  "homepage": "https://astrbot-resource-monitor.cbnv.me/",
+  "license": "LGPL-3.0-only",
+  "readme": {
+    "primary": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "en"
+    ]
+  },
+  "docsSite": {
+    "path": "docs-site",
+    "url": "https://docs.cbnv.me/astrbot_plugin_resource_watch/"
+  },
+  "workflows": {
+    "ci": ".github/workflows/main-checks.yml",
+    "docsPages": ".github/workflows/docs-pages.yml"
+  }
+}
